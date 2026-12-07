@@ -50,6 +50,10 @@ async function report(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.hostname === 'www.sliceup.xyz') {
+      url.hostname = 'sliceup.xyz';
+      return Response.redirect(url.toString(), 301);
+    }
     if (url.pathname === '/api/report') return report(request, env);
     return env.ASSETS.fetch(request);
   }

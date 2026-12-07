@@ -2,6 +2,11 @@
   "name": "sliceup",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "sliceup.xyz", "custom_domain": true },
+    { "pattern": "www.sliceup.xyz", "custom_domain": true },
+    { "pattern": "sliceup.youdontknow.work", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./out/web",
     "binding": "ASSETS",
