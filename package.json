@@ -1,0 +1,28 @@
+{
+  "name": "sliceup",
+  "version": "0.5.0-beta",
+  "description": "Path generator for non planar 3D printing with full control over every segment",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "sliceup": "cli.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node tools/build-web.mjs && node tools/build-pages.mjs",
+    "pin": "node cli.js pin"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/youdontknowwork/sliceup"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "three": "0.160.0"
+  }
+}

@@ -1,0 +1,199 @@
+[
+ {
+  "schluessel": "A1",
+  "name": "Bambu Lab A1",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "A1MINI",
+  "name": "Bambu Lab A1 mini",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "P1S",
+  "name": "Bambu Lab P1S",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "H2S",
+  "name": "Bambu Lab H2S",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_X1C",
+  "name": "Bambu Lab X1C",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_P2S",
+  "name": "Bambu Lab P2S",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_X2D",
+  "name": "Bambu Lab X2D",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "gruppe": "BAMBU_X2D",
+  "extruder": "links",
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_X2DR",
+  "name": "Bambu Lab X2D",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "gruppe": "BAMBU_X2D",
+  "extruder": "rechts",
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_A2L",
+  "name": "Bambu Lab A2L",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_H2C",
+  "name": "Bambu Lab H2C",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "gruppe": "BAMBU_H2C",
+  "extruder": "rechts",
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "BAMBU_H2D",
+  "name": "Bambu Lab H2D",
+  "hersteller": "BAMBU",
+  "duesen": [
+   0.4,
+   0.6,
+   0.8
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": true,
+  "gruppe": "BAMBU_H2D",
+  "extruder": "rechts",
+  "herkunft": "eigen"
+ },
+ {
+  "schluessel": "RATRIG_VC4_500",
+  "name": "RatRig V-Core 4 HYBRID 500 (2.4 Duese)",
+  "hersteller": "RATRIG",
+  "duesen": [
+   2.4
+  ],
+  "materialien": [
+   "PLA"
+  ],
+  "config_block": false,
+  "herkunft": "eigen"
+ }
+]

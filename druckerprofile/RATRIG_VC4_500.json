@@ -1,0 +1,51 @@
+{
+ "schluessel": "RATRIG_VC4_500",
+ "name": "RatRig V-Core 4 HYBRID 500 (2.4 Duese)",
+ "hersteller": "RATRIG",
+ "flavor": "klipper",
+ "duesen": [
+  2.4
+ ],
+ "materialien": [
+  "PLA"
+ ],
+ "bauraum": {
+  "x": 500,
+  "y": 500,
+  "z": 500
+ },
+ "max_modell": null,
+ "bettmitte": null,
+ "platte": {
+  "x": 500,
+  "y": 500
+ },
+ "z_offset": 0.4,
+ "max_flow": 40,
+ "temperaturen": {
+  "PLA": {
+   "nozzle": 230,
+   "bed": 70
+  }
+ },
+ "retract": {
+  "2.4": [
+   0.5,
+   120,
+   120,
+   0.2
+  ]
+ },
+ "gcode": {
+  "2.4": {
+   "PLA": {
+    "quelle": "Eigener Export OrcaSlicer 2.4, Profil RatRig V-Core 4 HYBRID 500 2.4 nozzle - RC4_2",
+    "start": "START_PRINT EXTRUDER_TEMP=[NOZZLE_TEMP] EXTRUDER_OTHER_LAYER_TEMP=[NOZZLE_TEMP] BED_TEMP=[BED_TEMP] CHAMBER_TEMP=0 TOTAL_LAYER_COUNT=[LAYER_COUNT] X0=[BBOX_MIN_X] Y0=[BBOX_MIN_Y] X1=[BBOX_MAX_X] Y1=[BBOX_MAX_Y]\nG90\nG21\nM83 ; relative Extrusion\nG92 E0\nG1 X67.5 Y0 Z0.4 F300 ; Spurlinie Start (wie Orca Profil)\nG1 X167.5 E25 F400 ; Spurlinie\nG92 E0\n",
+    "end": "END_PRINT\n"
+   }
+  }
+ },
+ "config_block": null,
+ "hinweis": "Klipper (RatOS Makros START_PRINT, END_PRINT, _ON_LAYER_CHANGE). Z Offset 0.4 wie im Orca Profil: wird auf jede Z Bewegung der Bahn addiert. Am Drucker ungetestet. printer.cfg (8. Okt 2026): [extruder] nozzle_diameter 1.75 statt 2.4, darum Klipper max_extrude_cross_section 4 x 1.75^2 = 12.25 mm2. Seit 9. Okt 2026 steht in Ivos printer.cfg [extruder] max_extrude_cross_section: 50.",
+ "max_extrude_cross_section": 50
+}
