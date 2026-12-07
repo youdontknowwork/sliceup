@@ -1,8 +1,10 @@
 import { tr, getLang } from './i18n.js';
 
-export const REPORT_MAIL = 'prints@youdontknow.work';
+export const REPORT_MAIL = 'prints@sliceup.xyz';
 const MAX_PHOTOS = 3;
 const PHOTO_EDGE = 1280;
+const REPORT_API = '/api/report';
+const direct = () => !window.claude && /^https?:$/.test(location.protocol);
 
 const RULES = `Regeln fuer deine Antwort: kurz und konkret, hoechstens etwa 150 Woerter, ohne Markdown Ueberschriften, ohne Gedankenstriche. Folge dem Abschnitt How to look at a print photo. Erfinde keine Einstellungen.`;
 
@@ -75,6 +77,8 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     const more = el('input', { type: 'text', class: 'rp-more' });
     const moreBtn = el('button', { type: 'button', class: 'ghost' });
     follow.append(more, moreBtn);
+    const reply = el('input', { type: 'email', class: 'rp-more rp-reply', autocomplete: 'email' });
+    const send = el('button', { type: 'button', class: 'rp-ask rp-go' });
     const mail = el('a', { class: 'ghost rp-mail', target: '_blank', rel: 'noopener' });
     const copy = el('button', { type: 'button', class: 'ghost' });
     const note = el('p', { class: 'hint rp-note' });
@@ -90,10 +94,11 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     const d = el('dialog', { class: 'rp glass' }, [
       el('div', { class: 'rp-head' }, [title, close]), settings, info,
       el('div', { class: 'rp-photo' }, [shots, addBtn, pick]), text,
-      el('div', { class: 'rp-row' }, [ask]), out, follow,
+      el('div', { class: 'rp-row' }, [ask]), out, follow, reply,
+      el('div', { class: 'rp-row' }, [send]),
       el('div', { class: 'rp-row rp-send' }, [mail, copy, skill]), note
     ]);
-    const ui = { d, skill, info, shots, pick, addBtn, text, ask, out, follow, more, moreBtn, mail, copy, note, close, title, settings };
+    const ui = { d, reply, send, skill, info, shots, pick, addBtn, text, ask, out, follow, more, moreBtn, mail, copy, note, close, title, settings };
     close.addEventListener('click', () => { if (ctrl) ctrl.abort(); d.close(); });
     d.addEventListener('click', e => { if (e.target === d) { if (ctrl) ctrl.abort(); d.close(); } });
     addBtn.addEventListener('click', () => pick.click());
@@ -109,6 +114,25 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
       const body = await reportBody();
       try { await navigator.clipboard.writeText(body); note.textContent = tr('Text kopiert. Fotos bitte separat mitschicken.'); }
       catch { note.textContent = tr('Kopieren ging nicht.'); }
+    });
+    send.addEventListener('click', async () => {
+      if (!photos.length && !text.value.trim()) { note.textContent = tr('Bitte ein Foto hinzufügen oder beschreiben, was passiert ist.'); return; }
+      send.disabled = true;
+      note.textContent = tr('Wird gesendet ...');
+      try {
+        const fd = new FormData();
+        fd.append('subject', await mailSubject());
+        fd.append('body', await reportBody());
+        fd.append('reply', reply.value.trim());
+        photos.forEach((b, i) => fd.append('photo', b, `foto_${i + 1}.jpg`));
+        const r = await fetch(REPORT_API, { method: 'POST', body: fd });
+        if (!r.ok) throw new Error(String(r.status));
+        note.textContent = tr('Danke! Dein Druck ist angekommen.');
+        photos = []; drawShots(); text.value = '';
+      } catch {
+        send.disabled = false;
+        note.textContent = tr('Senden ging nicht. Bitte per Mail an {mail} melden.', { mail: REPORT_MAIL });
+      }
     });
     mail.addEventListener('click', async e => {
       e.preventDefault();
@@ -142,9 +166,11 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     ui.more.placeholder = tr('Nachfragen ...');
     ui.moreBtn.textContent = tr('Senden');
     ui.mail.textContent = tr('Per Mail melden');
+    ui.send.textContent = tr('Senden');
+    ui.reply.placeholder = tr('Deine Mail für eine Antwort (freiwillig)');
     ui.copy.textContent = tr('Text kopieren');
     ui.skill.textContent = tr('sliceup Wissen für Claude');
-    ui.skill.hidden = !(saveSkill && knowledge);
+    ui.skill.hidden = direct() || !(saveSkill && knowledge);
     ui.close.title = tr('Schliessen');
   }
 
@@ -169,10 +195,13 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     return lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
   }
 
-  async function mailHref() {
+  async function mailSubject() {
     const s = getSettings();
-    const subject = `sliceup ${s.version}: ${s.name || 'Form'} · ${settingsLine(s)}`;
-    return `mailto:${REPORT_MAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(await reportBody())}`;
+    return `sliceup ${s.version}: ${s.name || 'Form'} · ${settingsLine(s)}`;
+  }
+
+  async function mailHref() {
+    return `mailto:${REPORT_MAIL}?subject=${encodeURIComponent(await mailSubject())}&body=${encodeURIComponent(await reportBody())}`;
   }
 
   async function evaluate(question, followUp = false) {
@@ -214,12 +243,18 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     texts();
     const s = getSettings();
     ui.settings.textContent = settingsLine(s);
-    ui.mail.hidden = !REPORT_MAIL;
+    const dir = direct();
+    ui.send.hidden = !dir; ui.reply.hidden = !dir; ui.send.disabled = false;
+    ui.mail.hidden = !REPORT_MAIL || dir;
+    ui.skill.hidden = dir || !(saveSkill && knowledge);
+    ui.note.textContent = '';
     const smp = await sampler();
     ui.ask.hidden = !smp;
     ui.info.textContent = smp
       ? tr('Foto vom Druck hinzufügen und kurz beschreiben. Claude schaut es sich an und sagt dir, was du ändern kannst. Die Einstellungen von dieser Seite gehen automatisch mit.')
-      : tr('Die Auswertung auf der Seite braucht ein Claude Konto. Du kannst den Druck trotzdem melden, die Einstellungen gehen automatisch mit.');
+      : dir
+        ? tr('Schick uns ein Foto von deinem Druck und beschreib kurz, was passiert ist. Die Einstellungen von dieser Seite gehen automatisch mit, und wir schauen uns jeden Druck an.')
+        : tr('Die Auswertung auf der Seite braucht ein Claude Konto. Du kannst den Druck trotzdem melden, die Einstellungen gehen automatisch mit.');
     if (!ui.d.open) ui.d.showModal();
   }
 

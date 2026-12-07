@@ -61,7 +61,7 @@ Technical notes in German (segment model, formulas, Bambu file format, safety ch
 
 ## Feedback
 
-Made something with sliceup, or did a print fail? Use the camera button on the page, or write to prints@youdontknow.work. Photos and the shape code help the most. Issues and ideas are welcome here on GitHub.
+Made something with sliceup, or did a print fail? Use the camera button on the page: add a photo, say what happened and press Send. Your settings go along automatically. You can also write to prints@sliceup.xyz. Issues and ideas are welcome here on GitHub.
 
 ## Support
 
