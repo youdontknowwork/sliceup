@@ -13,6 +13,7 @@ import { spiralParams, STRAND_MODES, modeFor, floorParams, lampParams, materialA
 import { startGlass } from './glass.js';
 import { startMotion } from './motion.js';
 import { tr, tk, tMsg, getLang, setLang, onLang } from './i18n.js';
+import { createAbout } from './about.js';
 import { createReport } from './report.js';
 import WISSEN from '../wissen/SKILL.md';
 
@@ -614,6 +615,8 @@ function init() {
   $('lang').addEventListener('click', () => setLang(getLang() === 'de' ? 'en' : 'de'));
   $('theme').addEventListener('click', toggleTheme);
   const report = createReport({ button: $('report'), getSettings: reportSettings, knowledge: WISSEN, saveSkill: () => offerFile('sliceup_skill.zip', writeZip([{ name: 'sliceup/SKILL.md', data: new TextEncoder().encode(WISSEN), store: true }]), 'application/zip') });
+  const about = createAbout({ button: $('about') });
+  window.addEventListener('sliceup-about', () => about.open());
   onLang(report.retext);
   onLang(applyLang);
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch { }

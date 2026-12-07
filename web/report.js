@@ -182,7 +182,10 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     ui.text.setAttribute('aria-label', tr('Was ist passiert?'));
     ui.more.setAttribute('aria-label', tr('Nachfragen ...'));
     ui.reply.setAttribute('aria-label', tr('Deine Mail für eine Antwort (freiwillig)'));
-    ui.privacy.textContent = tr('Senden schickt Beschreibung, Fotos, die Form mit ihren Einstellungen und, falls angegeben, deine Mail Adresse per E-Mail an sliceup. Die Mail bleibt im Postfach, damit wir antworten können.');
+    ui.privacy.textContent = tr('Senden schickt Beschreibung, Fotos, die Form mit ihren Einstellungen und, falls angegeben, deine Mail Adresse per E-Mail an sliceup. Die Mail bleibt im Postfach, damit wir antworten können.') + ' ';
+    const more = el('button', { type: 'button', text: tr('Datenschutz') });
+    more.addEventListener('click', () => { ui.d.close(); window.dispatchEvent(new Event('sliceup-about')); });
+    ui.privacy.append(more);
   }
 
   async function reportData() {
