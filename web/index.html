@@ -2,26 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>sliceup</title>
 <meta name="theme-color" content="#eef1f6">
-<script>
-(function () {
-  var d = document.documentElement, th = null, lg = null;
-  try { th = localStorage.getItem('sliceup.theme'); lg = localStorage.getItem('sliceup.lang'); } catch (e) { }
-  if (th === 'dark' || th === 'light') d.setAttribute('data-theme', th);
-  if (lg !== 'de' && lg !== 'en') lg = /^de/i.test(navigator.language || '') ? 'de' : 'en';
-  d.lang = lg;
-  var dark = th ? th === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', dark ? '#0d1016' : '#eef1f6');
-})();
-</script>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+<script src="boot.js"></script>
 <style>
 :root {
   --sky: #eef1f6;
@@ -1006,6 +987,7 @@ a.rp-mail { text-decoration: none; display: inline-flex; align-items: center; }
 a.rp-mail[hidden] { display: none; }
 .rp-send { border-top: 1px solid var(--line); padding-top: 10px; }
 .rp-note:empty { display: none; }
+.bootfail { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1001; margin: 0; padding: 12px 18px; border-radius: 14px; color: var(--ink); font-size: 14px; max-width: min(520px, calc(100vw - 32px)); }
 </style>
 
 
@@ -1021,30 +1003,7 @@ a.rp-mail[hidden] { display: none; }
   </svg><span class="word">slice<i>up</i></span></div>
   <div class="bar"></div>
 </div>
-<script>
-(function () {
-  var sp = document.getElementById('splash'); if (!sp) return;
-  document.documentElement.classList.add('splashing');
-  var t0 = Date.now(), done = false, ready = false;
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function finish() {
-    if (done) return; done = true;
-    var logo = sp.querySelector('.logo3'), brand = document.querySelector('header .brand');
-    var end = function () { document.documentElement.classList.remove('splashing'); if (sp.parentNode) sp.parentNode.removeChild(sp); };
-    var b = brand && brand.getBoundingClientRect(), a = logo.getBoundingClientRect();
-    if (reduce || !b || b.width < 4 || !logo.animate) { sp.classList.add('fade'); setTimeout(end, 320); return; }
-    var k = b.height / a.height;
-    var dx = b.left - a.left, dy = b.top + (b.height - a.height * k) / 2 - a.top;
-    sp.classList.add('out');
-    var an = logo.animate([{ transform: 'none' }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')' }], { duration: 700, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' });
-    an.onfinish = end;
-    setTimeout(end, 1200);
-  }
-  function go() { var wait = Math.max(0, 600 - (Date.now() - t0)); setTimeout(finish, wait); }
-  window.addEventListener('sliceup-ready', function () { if (!ready) { ready = true; go(); } });
-  setTimeout(finish, 6000);
-})();
-</script>
+<script src="splash.js"></script>
 <div class="app">
   <header class="glass">
     <h1 class="brand"><svg class="mark" viewBox="0 0 30 30" aria-hidden="true">
@@ -1103,7 +1062,7 @@ a.rp-mail[hidden] { display: none; }
         <div class="inner">
           <label class="f" id="plate-f"><span data-i18n="Platte">Platte</span><select id="plate" aria-label="Platte" data-i18n-aria="Platte"></select></label>
           <div class="checks">
-            <label id="detection-f"><input type="checkbox" id="detection" checked> <span data-i18n="Bambu Überwachungen">Bambu Überwachungen</span></label>
+            <label id="detection-f" title="Spaghetti Erkennung, Filamentende, Verwicklung, Verstopfung und beim X2D der Luftdruck am Extruder. Ausgeschaltet läuft der Druck ohne diese Schutzfunktionen." data-i18n-title="Spaghetti Erkennung, Filamentende, Verwicklung, Verstopfung und beim X2D der Luftdruck am Extruder. Ausgeschaltet läuft der Druck ohne diese Schutzfunktionen."><input type="checkbox" id="detection" checked> <span data-i18n="Bambu Überwachungen">Bambu Überwachungen</span></label>
           </div>
         </div>
       </details>
@@ -1113,12 +1072,13 @@ a.rp-mail[hidden] { display: none; }
       <div class="big" id="stats"></div>
       <span id="small"></span>
     </section>
-    <ul class="msgs" id="messages"></ul>
+    <ul class="msgs" id="messages" aria-live="polite"></ul>
     <section>
       <button type="button" id="save" disabled data-i18n="Speichern">Speichern</button>
       <button type="button" id="stl" class="ghost" title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer" data-i18n="als STL" data-i18n-title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer">als STL</button>
       <button type="button" id="lampsave" class="ghost" hidden data-i18n="Fuss und Diffusor als STL speichern">Fuss und Diffusor als STL speichern</button>
       <div id="saveinfo"></div>
+      <p class="hint" id="safety" data-i18n="Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.">Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.</p>
     </section>
   </aside>
 </div>

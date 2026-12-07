@@ -6,6 +6,7 @@ import { resolvePath } from '../src/extrusion.js';
 import { layerTable, planPath } from '../src/planner.js';
 import { PathBuilder, rect, circle } from '../src/geometry.js';
 import { generate } from '../src/index.js';
+import { buildVolume } from '../src/profile.js';
 
 const skip = !PROFILE_DIR && 'Druckerprofile nicht gefunden';
 const BV = { x: 256, y: 256, z: 256 };
@@ -29,6 +30,23 @@ test('Bauraum: Punkte ausserhalb sind ein Fehler', () => {
   ok.travelTo(100, 100, 0.2);
   ok.extrudeTo(110, 100, 0.2);
   assert.deepEqual(check(ok).filter(p => p.level === 'error'), []);
+});
+
+test('Bauraum: Sperrbereich aus dem Profil (P1S Schneidbereich)', { skip }, () => {
+  const bv = buildVolume(loadProfile('P1S'));
+  assert.deepEqual(bv.exclude, [{ minX: 0, maxX: 18, minY: 0, maxY: 28 }]);
+  const b = new PathBuilder();
+  b.set({ section: rect(0.4, 0.2), speed: 10 });
+  b.travelTo(30, 30, 0.2);
+  b.travelTo(2, 2, 0.2);
+  b.extrudeTo(16, 26, 0.2);
+  assert.ok(codes(check(b, { buildVolume: bv })).includes('build-volume'));
+  const ok = new PathBuilder();
+  ok.set({ section: rect(0.4, 0.2), speed: 10 });
+  ok.travelTo(100, 100, 0.2);
+  ok.extrudeTo(110, 100, 0.2);
+  assert.deepEqual(check(ok, { buildVolume: bv }).filter(p => p.level === 'error'), []);
+  assert.equal(buildVolume(loadProfile('A1')).exclude, undefined);
 });
 
 function checkPlanned(builder) {

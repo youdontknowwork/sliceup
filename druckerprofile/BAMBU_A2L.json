@@ -21,6 +21,7 @@
   "height": 315,
   "diameter": 318
  },
+ "max_bett": 80,
  "bettmitte": {
   "x": 165,
   "y": 160

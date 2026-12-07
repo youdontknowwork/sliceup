@@ -15,12 +15,13 @@
  "bauraum": {
   "x": 235.5,
   "y": 256,
-  "z": 260
+  "z": 256
  },
  "max_modell": {
-  "height": 260,
+  "height": 256,
   "diameter": 225
  },
+ "max_bett": 120,
  "bettmitte": {
   "x": 138.25,
   "y": 128

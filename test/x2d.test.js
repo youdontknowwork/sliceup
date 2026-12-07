@@ -162,7 +162,7 @@ test('X2D links 0.4 PETG: 255 / 70, drei Schichten Hilfsluefter, PETG Autokuehlu
 
 test('X2D rechts (Bowden) 0.4 PLA: Bereich X 20.5 bis 256, Mitte 138.25, linke Heizung aus', { skip }, () => {
   const p = loadProfile('BAMBU_X2DR');
-  assert.deepEqual(buildVolume(p), { x: 256, y: 256, z: 260, minX: 20.5 });
+  assert.deepEqual(buildVolume(p), { x: 256, y: 256, z: 256, minX: 20.5 });
   assert.deepEqual(bedCenter(p), { x: 138.25, y: 128 });
   const r = run('BAMBU_X2DR', 0.4, 'PLA');
   const { lines, endText } = checkX2D(r, { printer: 'BAMBU_X2DR', nozzle: 0.4, material: 'PLA', side: 'rechts' });

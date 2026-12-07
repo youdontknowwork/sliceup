@@ -130,8 +130,9 @@ export function generate({ printerProfile, nozzle, material, plate, model, param
   } else if (nozzleTemp < m.tempRange[0] || nozzleTemp > m.tempRange[1]) {
     warnings.push({ level: 'warning', code: 'temp-range', message: `Duesentemperatur ${nozzleTemp} ausserhalb des Materialbereichs ${m.tempRange.join(' bis ')}` });
   }
-  if (!(bedTemp >= 0 && bedTemp <= 110)) {
-    errors.push({ level: 'error', code: 'bed-temp', message: `Betttemperatur ${bedTemp} ausserhalb 0 bis 110` });
+  const bedMax = Number.isFinite(profile.max_bett) && profile.max_bett > 0 ? Math.min(profile.max_bett, 120) : 110;
+  if (!(bedTemp >= 0 && bedTemp <= bedMax)) {
+    errors.push({ level: 'error', code: 'bed-temp', message: `Betttemperatur ${bedTemp} ausserhalb 0 bis ${bedMax}` });
   }
 
   const res = resolvePath(built.segments, {

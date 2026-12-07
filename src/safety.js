@@ -8,6 +8,7 @@ export function checkPath(resolved, ctx) {
   const bv = ctx.buildVolume;
   let extrusions = 0;
   let lastLayer = -Infinity;
+  let excludedReported = 0;
   const eps = 1e-6;
 
   const loX = (bv.minX || 0) - eps, loY = (bv.minY || 0) - eps, hiX = bv.x + eps, hiY = bv.y + eps, hiZ = bv.z + eps;
@@ -30,6 +31,13 @@ export function checkPath(resolved, ctx) {
     if (p) {
       const range = bv.minX || bv.minY ? ` (X ${bv.minX || 0} bis ${bv.x}, Y ${bv.minY || 0} bis ${bv.y})` : '';
       out.push(msg('error', 'build-volume', `Segment ${s.index}: Punkt (${p.x}, ${p.y}, ${p.z}) liegt ausserhalb des Bauraums ${bv.x} x ${bv.y} x ${bv.z}${range}`, { index: s.index }));
+    } else if (bv.exclude && excludedReported < 5) {
+      const a = s.from || s;
+      const r = bv.exclude.find(r => segmentHitsRect(a, s, r));
+      if (r) {
+        excludedReported++;
+        out.push(msg('error', 'build-volume', `Segment ${s.index}: Bahn beruehrt den Sperrbereich X ${r.minX} bis ${r.maxX}, Y ${r.minY} bis ${r.maxY}`, { index: s.index }));
+      }
     }
 
     if (s.type === 'travel') continue;

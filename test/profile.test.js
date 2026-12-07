@@ -260,3 +260,28 @@ test('Maschinengrenzen, Studio Marken und Ueberwachungen in allen Vorlagen (SIM-
   const again = ensureStudioMarkers(m.start, m.end);
   assert.equal(again.notes.length, 0);
 });
+
+test('Bauraumhoehe passt zur druckbaren Hoehe der gewaehlten Duese', { skip }, () => {
+  const keys = ['A1', 'A1MINI', 'BAMBU_A2L', 'BAMBU_H2C', 'BAMBU_H2D', 'BAMBU_P2S', 'BAMBU_X1C', 'BAMBU_X2D', 'BAMBU_X2DR', 'H2S', 'P1S'];
+  for (const key of keys) {
+    const p = loadProfile(key);
+    const entries = Object.values(p.config_block.bloecke)[0];
+    const get = k => (entries.find(([n]) => n === k) || [])[1];
+    const multi = get('extruder_printable_height');
+    const idx = p.extruder === 'rechts' ? 1 : 0;
+    const limit = multi ? Number(String(multi).split(',')[idx]) : Number(get('printable_height'));
+    assert.ok(Number.isFinite(limit) && limit > 0, `${key}: druckbare Hoehe fehlt`);
+    assert.ok(p.bauraum.z <= limit, `${key}: bauraum.z ${p.bauraum.z} ueber ${limit}`);
+    assert.ok(!p.max_modell || p.max_modell.height <= p.bauraum.z, `${key}: max_modell.height ueber bauraum.z`);
+  }
+});
+
+test('Betttemperatur ueber dem Maximum des Druckers ist ein Fehler', { skip }, async () => {
+  const { generate } = await import('../src/index.js');
+  assert.equal(loadProfile('A1MINI').max_bett, 80);
+  const low = { ...loadProfile('A1MINI'), max_bett: 40 };
+  const r = generate({ printerProfile: low, nozzle: 0.4, material: 'PLA', model: 'pin-support' });
+  assert.ok(r.errors.some(e => e.code === 'bed-temp' && /0 bis 40/.test(e.message)));
+  const ok = generate({ printerProfile: loadProfile('A1MINI'), nozzle: 0.4, material: 'PLA', model: 'pin-support' });
+  assert.ok(!ok.errors.some(e => e.code === 'bed-temp'));
+});

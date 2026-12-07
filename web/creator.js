@@ -1120,7 +1120,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       opts.innerHTML = '';
       if (D.floor === 'lamp') {
         const row = chips(SOCKETS.map(([name, d]) => [d, `${name} ${d} mm`]), D.holeDiameter, v => { D.holeDiameter = v; growFloorForHole(D, v, n); changed(true); });
-        opts.append(sub(tr('Fassung')), row);
+        opts.append(sub(tr('Fassung')), row, hint(tr('Nur LED Leuchtmittel mit wenig Leistung verwenden und Abstand zur Wand lassen. PLA wird ab etwa 55 Grad weich, PETG und ASA vertragen mehr Wärme. Den Netzanschluss macht eine Fachperson.')));
         const d = holeFor(D, n);
         if (!d) {
           const grow = el('button', { type: 'button', class: 'ghost', text: tr('Boden vergrössern') });

@@ -44,11 +44,33 @@ export function buildVolume(profile) {
   const b = profile.bauraum;
   if (!b || !(b.x > 0 && b.y > 0 && b.z > 0)) throw new Error(`Profil ${profile.schluessel}: bauraum fehlt`);
   const a = extruderArea(profile);
-  if (!a) return { x: b.x, y: b.y, z: b.z };
-  const out = { x: a.maxX, y: a.maxY, z: b.z };
-  if (a.minX > 0) out.minX = a.minX;
-  if (a.minY > 0) out.minY = a.minY;
+  const ex = excludeAreas(profile);
+  const out = a ? { x: a.maxX, y: a.maxY, z: b.z } : { x: b.x, y: b.y, z: b.z };
+  if (a && a.minX > 0) out.minX = a.minX;
+  if (a && a.minY > 0) out.minY = a.minY;
+  if (ex.length) out.exclude = ex;
   return out;
+}
+
+export function excludeAreas(profile) {
+  const cb = profile.config_block;
+  let raw = null;
+  if (cb && cb.bloecke) {
+    for (const list of Object.values(cb.bloecke)) {
+      const hit = Array.isArray(list) && list.find(([k]) => k === 'bed_exclude_area');
+      if (hit) { raw = hit[1]; break; }
+    }
+  }
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  const rects = [];
+  for (const poly of raw.split('#')) {
+    const pts = poly.split(',').map(p => p.split('x').map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite));
+    if (pts.length < 3) continue;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const r = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    if (r.maxX > r.minX && r.maxY > r.minY) rects.push(r);
+  }
+  return rects;
 }
 
 export function bedCenter(profile) {
