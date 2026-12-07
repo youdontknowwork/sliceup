@@ -29,6 +29,7 @@ writeFileSync(file, html);
 copyFileSync(join(ROOT, 'logo', 'sliceup_logo_128.png'), join(OUT, 'logo.png'));
 copyFileSync(join(ROOT, 'docs', 'images', 'toolpath.jpg'), join(OUT, 'preview.jpg'));
 copyFileSync(join(ROOT, 'sliceup_offline.html'), join(OUT, 'sliceup_offline.html'));
+copyFileSync(join(ROOT, 'node_modules', 'three', 'LICENSE'), join(OUT, 'three-license.txt'));
 const CSP = [
   "default-src 'self'",
   `script-src 'self' https://static.cloudflareinsights.com${COUNTER ? ' https://gc.zgo.at' : ''}`,

@@ -176,3 +176,35 @@ test('Import: .gcode.3mf (G-Code im ZIP), .bgcode und Projekt 3MF', async () => 
   await assert.rejects(importPrinterFile(new TextEncoder().encode('GCDE\x01\x00')), /binaerer G-Code/);
   await assert.rejects(importPrinterFile(writeZip([{ name: '3D/3dmodel.model', data: '<model/>' }])), /Projektdatei/);
 });
+
+test('Import: Grenzen fuer Z Offset, Endcode, Fluss, Rueckzug, Flavor und Name', () => {
+  assert.throws(() => importPrinterGcode(prusa.replace('; z_offset = 0', '; z_offset = -3')), /Z Offset -3/);
+  const noOff = prusa.replace('M104 S0\nM140 S0\n', '');
+  const a = importPrinterGcode(noOff);
+  assert.ok(a.warnings.some(w => /Heizungen/.test(w)));
+  assert.match(a.profile.gcode['0.4'].PLA.end, /^M104 S0$/m);
+  const big = importPrinterGcode(prusa
+    .replace('; filament_max_volumetric_speed = 0', '; filament_max_volumetric_speed = 100000')
+    .replace('; retract_length = 0.8', '; retract_length = 500')
+    .replace('; retract_lift = 0.4', '; retract_lift = 240')
+    .replace('; gcode_flavor = marlin2', '; gcode_flavor = constructor')
+    .replace('; printer_model = MK3S', '; printer_model = MK3S\\nM104 S300'));
+  assert.equal(big.profile.max_flow, 60);
+  assert.equal(big.profile.retract['0.4'][0], 15);
+  assert.equal(big.profile.retract['0.4'][3], 5);
+  assert.equal(big.profile.flavor, 'marlin');
+  assert.ok(!/[\n\r]/.test(big.profile.name));
+  assert.throws(() => importPrinterGcode(prusa.replace('; bed_shape = 0x0,250x0,250x210,0x210', '; bed_shape = 0x0,5x0,5x5,0x5')), /kleiner als 20/);
+});
+
+test('Import: ZIP Eintrag wird beim Entpacken begrenzt und Offsets geprueft', async () => {
+  const { readZip } = await import('../src/zip.js');
+  const z = writeZip([{ name: 'a.gcode', data: 'G1 X1\n'.repeat(20000) }], { deflate: d => deflateRawSync(d) });
+  const zip = readZip(z, { maxEntry: 1000 });
+  await assert.rejects(zip.read(zip.entries[0]), /zu gross/);
+  const bad = z.slice();
+  const dv = new DataView(bad.buffer);
+  const eocd = bad.length - 22;
+  dv.setUint32(eocd + 16, bad.length + 100, true);
+  assert.throws(() => readZip(bad), /beschaedigt/);
+});

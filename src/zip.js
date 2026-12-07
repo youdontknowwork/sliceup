@@ -80,7 +80,9 @@ export function writeZip(entries, { deflate = null, date = new Date() } = {}) {
   return out;
 }
 
-export function readZip(bytes) {
+export const ZIP_MAX_ENTRY = 256 * 1024 * 1024;
+
+export function readZip(bytes, { maxEntry = ZIP_MAX_ENTRY } = {}) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   let eocd = -1;
@@ -88,23 +90,41 @@ export function readZip(bytes) {
   if (eocd < 0) throw new Error('Keine gueltige ZIP/3MF Datei');
   const count = dv.getUint16(eocd + 10, true);
   let p = dv.getUint32(eocd + 16, true);
+  const inside = (at, len) => at >= 0 && len >= 0 && at + len <= u8.length;
   const dec = new TextDecoder();
   const entries = [];
   for (let k = 0; k < count; k++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP Verzeichnis beschaedigt');
+    if (!inside(p, 46) || dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP Verzeichnis beschaedigt');
     const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), size = dv.getUint32(p + 24, true);
     const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
     const off = dv.getUint32(p + 42, true);
+    if (!inside(p + 46, nl)) throw new Error('ZIP Verzeichnis beschaedigt');
     entries.push({ name: dec.decode(u8.subarray(p + 46, p + 46 + nl)), method, csize, size, off });
     p += 46 + nl + xl + cl;
   }
   async function read(entry) {
+    if (!inside(entry.off, 30)) throw new Error(`ZIP Eintrag ${entry.name} beschaedigt`);
     const lnl = dv.getUint16(entry.off + 26, true), lxl = dv.getUint16(entry.off + 28, true);
-    const data = u8.subarray(entry.off + 30 + lnl + lxl, entry.off + 30 + lnl + lxl + entry.csize);
+    const at = entry.off + 30 + lnl + lxl;
+    if (!inside(at, entry.csize)) throw new Error(`ZIP Eintrag ${entry.name} beschaedigt`);
+    const data = u8.subarray(at, at + entry.csize);
     if (entry.method === 0) return data;
     if (entry.method !== 8) throw new Error(`ZIP Kompression ${entry.method} nicht unterstuetzt`);
-    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    if (entry.size > maxEntry) throw new Error(`ZIP Eintrag ${entry.name} ist entpackt zu gross`);
+    const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const parts = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxEntry) { await reader.cancel(); throw new Error(`ZIP Eintrag ${entry.name} ist entpackt zu gross`); }
+      parts.push(value);
+    }
+    const out = new Uint8Array(size);
+    let k = 0;
+    for (const part of parts) { out.set(part, k); k += part.byteLength; }
+    return out;
   }
   return { entries, read };
 }

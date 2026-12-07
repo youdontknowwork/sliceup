@@ -124,3 +124,12 @@ test('unbekannte Meldung bleibt wie sie ist', () => {
     assert.equal(tMsg('Ganz neue Meldung ohne Muster 12'), 'Ganz neue Meldung ohne Muster 12');
   });
 });
+
+test('deutsche Kernmeldungen werden mit Umlauten angezeigt', () => {
+  const was = getLang();
+  setLang('de', { save: false });
+  try {
+    assert.equal(tMsg('Duesentemperatur 400 ausserhalb 150 bis 300'), 'Düsentemperatur 400 ausserhalb 150 bis 300');
+    assert.equal(tMsg('Luefter 120 ausserhalb 0 bis 100'), 'Lüfter 120 ausserhalb 0 bis 100');
+  } finally { setLang(was, { save: false }); }
+});

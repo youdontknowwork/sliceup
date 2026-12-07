@@ -416,3 +416,13 @@ test('vergroesserter Boden: Loch landet im G-Code', async () => {
     assert.ok(res.ok, `${mode}: ${res.errors.map(e => e.message).join('; ')}`);
   }
 });
+
+test('unpackDesign begrenzt Muster und Raster aus fremden Formdateien', () => {
+  const D = unpackDesign({ ...packDesign(freshDesign()), pattern: 'voronoi', patternCell: 0, patternCount: 1e6, patternDepth: -4 });
+  assert.equal(D.patternCell, 0.25);
+  assert.equal(D.patternCount, 64);
+  assert.equal(D.patternDepth, 0);
+  assert.equal(unpackDesign({ ...packDesign(freshDesign()), cage: { cols: 4, rows: 2, f: [null, 1, 1, 1, 1, 1, 1, 1] } }).cage.f[0], 1);
+  assert.equal(unpackDesign({ ...packDesign(freshDesign()), cage: { cols: 4, rows: 2, f: [1] } }).cage, null);
+  assert.equal(unpackDesign({ ...packDesign(freshDesign()), cage: null }).cage, null);
+});

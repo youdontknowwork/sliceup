@@ -234,7 +234,7 @@ export function evalExpression(src, vars = {}) {
     if (x === '(') { const v = sum(); eat(')'); return v; }
     if (/^[\d.]/.test(x)) return Number(x);
     if (peek() === '(') {
-      const f = EXPR_FUNCS[x];
+      const f = Object.hasOwn(EXPR_FUNCS, x) ? EXPR_FUNCS[x] : null;
       if (!f) throw new Error(`Ausdruck ${src}: Funktion ${x} unbekannt`);
       i++;
       const args = [];

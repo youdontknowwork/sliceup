@@ -55,3 +55,5 @@ export function fmtDuration(sec) {
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;
 }
+
+export const safeText = v => String(v ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ');

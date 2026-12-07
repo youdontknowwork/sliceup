@@ -46,6 +46,6 @@
   }
  },
  "config_block": null,
- "hinweis": "Klipper (RatOS Makros START_PRINT, END_PRINT, _ON_LAYER_CHANGE). Z Offset 0.4 wie im Orca Profil: wird auf jede Z Bewegung der Bahn addiert. Am Drucker ungetestet. printer.cfg (8. Okt 2026): [extruder] nozzle_diameter 1.75 statt 2.4, darum Klipper max_extrude_cross_section 4 x 1.75^2 = 12.25 mm2. Seit 9. Okt 2026 steht in Ivos printer.cfg [extruder] max_extrude_cross_section: 50.",
+ "hinweis": "Klipper (RatOS Makros START_PRINT, END_PRINT, _ON_LAYER_CHANGE). Z Offset 0.4 wie im Orca Profil: wird auf jede Z Bewegung der Bahn addiert. Gedruckt mit max_extrude_cross_section: 50 in der printer.cfg. Eine Klipper Standardkonfiguration (4 x nozzle_diameter^2) bricht die dicken Straenge der 2.4 Duese ab, vor dem Druck max_extrude_cross_section im Abschnitt [extruder] pruefen.",
  "max_extrude_cross_section": 50
 }

@@ -334,6 +334,14 @@ export function unpackDesign(o) {
   if (!SOCKETS.some(s => s[1] === D.holeDiameter)) D.holeDiameter = 40.5;
   D.wallFoot = WALL_FOOT.map(w => w[0]).reduce((a, b) => (Math.abs(b - (+D.wallFoot || 0)) < Math.abs(a - (+D.wallFoot || 0)) ? b : a), 0);
   D.modeVals = D.modeVals && typeof D.modeVals === 'object' ? D.modeVals : {};
+  D.patternCell = num(D.patternCell, 0.25, 4, 1);
+  D.patternCount = Math.round(num(D.patternCount, 3, 64, 16));
+  D.patternDepth = num(D.patternDepth, 0, 10, 1);
+  D.patternWave = num(D.patternWave, 0, 1, 0.25);
+  const c = D.cage;
+  if (c && typeof c === 'object' && Array.isArray(c.f) && Number.isInteger(c.cols) && Number.isInteger(c.rows) && c.cols >= 3 && c.cols <= 24 && c.rows >= 2 && c.rows <= 10 && c.f.length === c.cols * c.rows) {
+    D.cage = { cols: c.cols, rows: c.rows, f: c.f.map(v => (typeof v === 'number' ? num(v, 0.2, 3, 1) : 1)) };
+  } else D.cage = null;
   D.lampFoot = D.lampFoot === true; D.lampDiffuser = D.lampDiffuser === true;
   D.lampFootHeight = Math.round(num(D.lampFootHeight, 20, 250, 80));
   D.lampDiffuserHeight = Math.round(num(D.lampDiffuserHeight, 0, 1000, 0));

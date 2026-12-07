@@ -1,5 +1,7 @@
 import { MATERIALS } from './constants.js';
 import { readZip } from './zip.js';
+import { safeText } from './format.js';
+import { HEATERS_OFF } from './safety.js';
 
 export async function importPrinterFile(bytes, opts = {}) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -12,6 +14,17 @@ export async function importPrinterFile(bytes, opts = {}) {
     return importPrinterGcode(new TextDecoder().decode(await zip.read(g)), opts);
   }
   return importPrinterGcode(new TextDecoder().decode(u8), opts);
+}
+
+
+function limitValue(label, v, lo, hi, warnings) {
+  if (!Number.isFinite(v)) return v;
+  if (v < lo || v > hi) {
+    const c = Math.min(hi, Math.max(lo, v));
+    warnings.push(`${label} ${v} aus der Datei ausserhalb ${lo} bis ${hi}, ${c} verwendet.`);
+    return c;
+  }
+  return v;
 }
 
 const num = v => { const x = parseFloat(String(v ?? '').split(/[,;]/)[0]); return Number.isFinite(x) ? x : null; };
@@ -194,7 +207,7 @@ export function importPrinterGcode(text, { name = null } = {}) {
   }
 
   const fl = (cfg.gcode_flavor || cura.FLAVOR || '').toLowerCase().trim();
-  let flavor = FLAVORS[fl] || null;
+  let flavor = Object.hasOwn(FLAVORS, fl) ? FLAVORS[fl] : null;
   if (!flavor) {
     if (lines.some(l => /^\s*(START_PRINT|PRINT_START|SET_PRINT_STATS_INFO)\b/.test(l))) flavor = 'klipper';
     else if (fl === 'griffin' || fl === 'ultigcode') throw new Error(`Firmware ${fl} (Ultimaker) wird nicht unterstuetzt.`);
@@ -225,7 +238,9 @@ export function importPrinterGcode(text, { name = null } = {}) {
     bed = { minX: 0, minY: 0, maxX: 220, maxY: 220 };
   }
   if (bed.minX < 0 || bed.minY < 0) warnings.push(`Bett beginnt bei negativen Koordinaten (${bed.minX}, ${bed.minY}), sliceup nutzt nur den positiven Teil.`);
-  const bz = height ?? 250;
+  for (const k of ['minX', 'minY', 'maxX', 'maxY']) bed[k] = limitValue(`Bett ${k}`, bed[k], -100, 1000, warnings);
+  if (!(bed.maxX - Math.max(0, bed.minX) >= 20 && bed.maxY - Math.max(0, bed.minY) >= 20)) throw new Error('Bauraum aus der Datei ist kleiner als 20 x 20 mm, so nicht verwendbar.');
+  const bz = limitValue('Druckhoehe', height ?? 250, 20, 1000, warnings);
   if (height == null && bed) warnings.push('Druckhoehe nicht gefunden, 250 mm angenommen.');
 
   const nt = num(cfg.nozzle_temperature) ?? num(cfg.temperature) ?? null;
@@ -261,18 +276,24 @@ export function importPrinterGcode(text, { name = null } = {}) {
   if (!endRaw) warnings.push('Endcode nicht gefunden: nur Heizungen und Luefter aus.');
   const pe = parameterizeEnd(endRaw || ['M104 S0', 'M140 S0', 'M107', 'M84'], { oldTop, maxZ: bz });
   notes.push(...pe.notes);
+  if (!pe.lines.some(l => HEATERS_OFF.test(l.split(';')[0]))) {
+    pe.lines.push('M104 S0', 'M140 S0');
+    warnings.push('Im Endcode schaltet nichts die Heizungen aus: sliceup haengt M104 S0 und M140 S0 an.');
+  }
 
   const lc = convertLayerGcode([cfg.before_layer_change_gcode || cfg.before_layer_gcode, cfg.layer_change_gcode || cfg.layer_gcode].filter(Boolean).join('\n'));
   if (lc.dropped.length) warnings.push(`Schichtwechsel Zeilen mit unbekannten Platzhaltern weggelassen: ${lc.dropped.join(' | ')}`);
 
-  const rl = num(cfg.retraction_length) ?? num(cfg.retract_length) ?? 0.8;
-  const rs = num(cfg.retraction_speed) ?? num(cfg.retract_speed) ?? 30;
-  const ds = num(cfg.deretraction_speed) || num(cfg.retract_restart_speed) || rs;
-  const hop = num(cfg.z_hop) ?? num(cfg.retract_lift) ?? 0.4;
+  const rl = limitValue('Rueckzug', num(cfg.retraction_length) ?? num(cfg.retract_length) ?? 0.8, 0, 15, warnings);
+  const rs = limitValue('Rueckzugtempo', num(cfg.retraction_speed) ?? num(cfg.retract_speed) ?? 30, 1, 150, warnings);
+  const ds = limitValue('Tempo nach dem Rueckzug', num(cfg.deretraction_speed) || num(cfg.retract_restart_speed) || rs, 1, 150, warnings);
+  const hop = limitValue('Z Hub', num(cfg.z_hop) ?? num(cfg.retract_lift) ?? 0.4, 0, 5, warnings);
   const zOffset = num(cfg.z_offset) ?? 0;
-  const maxFlow = num(cfg.filament_max_volumetric_speed) || null;
+  if (Math.abs(zOffset) > 1) throw new Error(`Z Offset ${zOffset} mm aus der Datei ist ausserhalb von -1 bis 1 mm. Im Slicer pruefen und neu exportieren.`);
+  const rawFlow = num(cfg.filament_max_volumetric_speed);
+  const maxFlow = rawFlow > 0 ? limitValue('Volumenstrom', rawFlow, 0.5, 60, warnings) : null;
 
-  const printerName = name || cfg.printer_model || cfg.printer_settings_id || cura['TARGET_MACHINE.NAME'] || 'Eigener Drucker';
+  const printerName = safeText(name || cfg.printer_model || cfg.printer_settings_id || cura['TARGET_MACHINE.NAME'] || 'Eigener Drucker').trim().slice(0, 80) || 'Eigener Drucker';
   const nk = String(+nozzle.toFixed(2));
   const tplEntry = {
     quelle: `Aus G-Code importiert (${found.generator}), ${new Date().toISOString().slice(0, 10)}`,

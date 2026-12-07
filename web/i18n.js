@@ -41,6 +41,7 @@ const EN = {
   'ASA: Tür und Deckel schliessen und die Kammer vorheizen lassen, sie wird etwa 50 Grad warm. Bisher nur mit Wave und Düse 0.8 gedruckt.': 'ASA: close the door and lid and let the chamber preheat, it reaches about 50 °C. Only printed with Wave and a 0.8 nozzle so far.',
   'Am X2D kommt die Seitenluft hinten schwächer an. Sehr breite Wave Formen zuerst klein testen.': 'On the X2D the side air is weaker at the back. Test very wide Wave shapes at a small size first.',
   'Wave am Drucker auf 100 % lassen. Schneller wird die Wand flach.': 'Keep Wave at 100 % on the printer. Faster makes the wall go flat.',
+  'Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Für die 2.4 Düse im Abschnitt [extruder] max_extrude_cross_section: 50 setzen.': 'Klipper aborts thick strands when max_extrude_cross_section in printer.cfg is small. For the 2.4 nozzle set max_extrude_cross_section: 50 in the [extruder] section.',
   'Spaghetti Erkennung, Filamentende, Verwicklung, Verstopfung und beim X2D der Luftdruck am Extruder. Ausgeschaltet läuft der Druck ohne diese Schutzfunktionen.': 'Spaghetti detection, filament runout, tangle, clog and on the X2D the extruder air pressure. When off, the print runs without these protections.',
   'Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.': 'Bambu monitoring is off: the print runs without spaghetti detection, filament runout and clog protection.',
   'Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.': 'The file is raw G-code and bypasses the checks of a slicer. Use at your own risk and stay with the printer for the first print.',
@@ -373,6 +374,18 @@ const MSG = [
   [/^Kammertemperatur (\S+) ausserhalb 40 bis 65$/, 'Chamber temperature $1 outside 40 to 65'],
   [/^Kammertemperatur (\S+) im Startcode nicht gefunden, Kammer bleibt beim Wert der Vorlage$/, 'Chamber temperature $1 not found in the start code, the chamber stays at the template value'],
   [/^Segment (\d+): (.*)$/s, (m, r) => `Segment ${m[1]}: ${r(m[2])}`],
+  [/^Bahn beruehrt den Sperrbereich X (\S+) bis (\S+), Y (\S+) bis (\S+)$/, 'Path touches the excluded area X $1 to $2, Y $3 to $4'],
+  [/^Beschleunigung (\S+) ausserhalb 1 bis (\S+) mm\/s2$/, 'Acceleration $1 outside 1 to $2 mm/s2'],
+  [/^Tempo (\S+) mm\/s ueber (\S+) mm\/s$/, 'Speed $1 mm/s above $2 mm/s'],
+  [/^Fahrt mit (\S+) mm\/s unter (\S+) mm\/s$/, 'Travel at $1 mm/s below $2 mm/s'],
+  [/^Wartezeit (\S+) s ueber (\S+) s$/, 'Dwell $1 s above $2 s'],
+  [/^Extrusion bei (\S+) Grad, mindestens (\S+) Grad noetig$/, 'Extrusion at $1 °C, at least $2 °C needed'],
+  [/^Temperatur (\S+) mehr als (\S+) Grad ueber dem Materialbereich (\S+) bis (\S+)$/, 'Temperature $1 more than $2 °C above the material range $3 to $4'],
+  [/^stehende Extrusion (\S+) mm3 ueber (\S+) mm3$/, 'Stationary extrusion $1 mm3 above $2 mm3'],
+  [/^Der Endcode schaltet die Heizungen nicht aus .*$/, 'The end code does not turn the heaters off (M104 S0, M140 S0, TURN_OFF_HEATERS, END_PRINT or PRINT_END missing)'],
+  [/^Hoehe (\S+) mm ueber dem Bauraum \((\S+) mm\)$/, 'Height $1 mm above the build volume ($2 mm)'],
+  [/^Radius (\S+) mm passt nicht in den Bauraum$/, 'Radius $1 mm does not fit the build volume'],
+  [/^Durchmesser (\S+) mm passt nicht in den Bauraum$/, 'Diameter $1 mm does not fit the build volume'],
   [/^Zeile (\d+): (.*)$/s, (m, r) => `Line ${m[1]}: ${r(m[2])}`],
   [/^Spiralvase: (.*)$/s, (m, r) => `Spiral vase: ${r(m[1], true)}`],
   [/^Strangwand: (.*)$/s, (m, r) => `Strand wall: ${r(m[1], true)}`],
@@ -542,9 +555,17 @@ function msgEn(text, technical = false) {
   for (const [re, out] of FRAG) s = s.replace(re, out);
   return s;
 }
+const DE_WORDS = [
+  [/Duese/g, 'Düse'], [/Luefter/g, 'Lüfter'], [/\bueber/g, 'über'], [/\bUeber/g, 'Über'], [/hoechstens/g, 'höchstens'],
+  [/muessen/g, 'müssen'], [/koennen/g, 'können'], [/kuerzer/g, 'kürzer'], [/groesser/g, 'grösser'], [/Hoehe/g, 'Höhe'],
+  [/hoehe/g, 'höhe'], [/Rueckzug/g, 'Rückzug'], [/noetig/g, 'nötig'], [/beruehrt/g, 'berührt'], [/Pruefung/g, 'Prüfung'], [/pruefen/g, 'prüfen'],
+  [/ungueltig/g, 'ungültig'], [/fuer/g, 'für'], [/Fuer/g, 'Für'], [/waere/g, 'wäre'], [/unterstuetzt/g, 'unterstützt'],
+  [/Ueberhang/g, 'Überhang'], [/haengt/g, 'hängt'], [/beschaedigt/g, 'beschädigt']
+];
+const deDisplay = s => DE_WORDS.reduce((t, [re, out]) => t.replace(re, out), s);
 export function tMsg(text) {
   const s = String(text ?? '');
-  return lang === 'en' ? msgEn(s) : s;
+  return lang === 'en' ? msgEn(s) : deDisplay(s);
 }
 
 export const EN_TEXT = EN;

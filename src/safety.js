@@ -1,6 +1,8 @@
 import { LIMITS } from './constants.js';
 import { hasLayerHeight } from './geometry.js';
 
+export const HEATERS_OFF = /^\s*(M104\s+(?:.*\s)?S0(?:\.0+)?\b|M140\s+(?:.*\s)?S0(?:\.0+)?\b|TURN_OFF_HEATERS\b|END_PRINT\b|PRINT_END\b)/i;
+
 const msg = (level, code, message, extra = {}) => ({ level, code, message, ...extra });
 
 export function checkPath(resolved, ctx) {
@@ -10,10 +12,22 @@ export function checkPath(resolved, ctx) {
   let lastLayer = -Infinity;
   let excludedReported = 0;
   const eps = 1e-6;
+  let curTemp = ctx.startTemp ?? null;
+  let lastExtrude = -1;
+  for (let i = resolved.length - 1; i >= 0; i--) if (resolved[i].type !== 'travel') { lastExtrude = i; break; }
+  const limitReported = new Set();
+  const once = (code, text, index) => { if (limitReported.has(code)) return; limitReported.add(code); out.push(msg('error', code, text, { index })); };
 
   const loX = (bv.minX || 0) - eps, loY = (bv.minY || 0) - eps, hiX = bv.x + eps, hiY = bv.y + eps, hiZ = bv.z + eps;
   const outside = p => p.x < loX || p.y < loY || p.z < -eps || p.x > hiX || p.y > hiY || p.z > hiZ;
-  for (const s of resolved) {
+  for (let si = 0; si < resolved.length; si++) {
+    const s = resolved[si];
+    if (s.temp != null) curTemp = s.temp;
+    if (s.accel != null && !(s.accel > 0 && s.accel <= LIMITS.maxAccel)) once('accel', `Segment ${s.index}: Beschleunigung ${s.accel} ausserhalb 1 bis ${LIMITS.maxAccel} mm/s2`, s.index);
+    if (Number.isFinite(s.feed) && s.feed > LIMITS.maxSpeed * 60 + eps) once('speed', `Segment ${s.index}: Tempo ${+(s.feed / 60).toFixed(1)} mm/s ueber ${LIMITS.maxSpeed} mm/s`, s.index);
+    if (s.type === 'travel' && Number.isFinite(s.feed) && s.feed < LIMITS.minTravelSpeed * 60 - eps) once('travel-speed', `Segment ${s.index}: Fahrt mit ${+(s.feed / 60).toFixed(3)} mm/s unter ${LIMITS.minTravelSpeed} mm/s`, s.index);
+    if (s.dwell > LIMITS.maxDwell) once('dwell', `Segment ${s.index}: Wartezeit ${s.dwell} s ueber ${LIMITS.maxDwell} s`, s.index);
+    if (s.type !== 'travel' && si !== lastExtrude && curTemp != null && curTemp < LIMITS.minExtrudeTemp) once('cold-extrude', `Segment ${s.index}: Extrusion bei ${curTemp} Grad, mindestens ${LIMITS.minExtrudeTemp} Grad noetig`, s.index);
     if (!(Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.z) && Number.isFinite(s.e) && Number.isFinite(s.feed) && Number.isFinite(s.time))) {
       for (const k of ['x', 'y', 'z', 'e', 'feed', 'time']) {
         if (!Number.isFinite(s[k])) {
@@ -67,11 +81,15 @@ export function checkPath(resolved, ctx) {
       }
       if (s.e <= 0) out.push(msg('warning', 'no-e', `Segment ${s.index}: Extrusion ohne Material (E = 0)`, { index: s.index }));
     }
-    if (s.type === 'stationary' && s.volume > LIMITS.stationaryWarnVolume) {
+    if (s.type === 'stationary' && s.volume > LIMITS.stationaryMaxVolume) {
+      out.push(msg('error', 'blob', `Segment ${s.index}: stehende Extrusion ${s.volume} mm3 ueber ${LIMITS.stationaryMaxVolume} mm3`, { index: s.index }));
+    } else if (s.type === 'stationary' && s.volume > LIMITS.stationaryWarnVolume) {
       out.push(msg('warning', 'blob', `Segment ${s.index}: stehende Extrusion ${s.volume} mm3 ueber ${LIMITS.stationaryWarnVolume} mm3, besser Z heben oder weiterfahren`, { index: s.index }));
     }
     if (s.temp != null && (s.temp > LIMITS.maxNozzleTemp || s.temp < 0)) {
       out.push(msg('error', 'temp', `Segment ${s.index}: Temperatur ${s.temp} ausserhalb 0 bis ${LIMITS.maxNozzleTemp}`, { index: s.index }));
+    } else if (s.temp != null && ctx.materialRange && s.temp > ctx.materialRange[1] + LIMITS.tempOverMaterial) {
+      out.push(msg('error', 'temp', `Segment ${s.index}: Temperatur ${s.temp} mehr als ${LIMITS.tempOverMaterial} Grad ueber dem Materialbereich ${ctx.materialRange.join(' bis ')}`, { index: s.index }));
     } else if (s.temp != null && ctx.materialRange && (s.temp < ctx.materialRange[0] || s.temp > ctx.materialRange[1])) {
       out.push(msg('warning', 'temp-range', `Segment ${s.index}: Temperatur ${s.temp} ausserhalb des Materialbereichs ${ctx.materialRange.join(' bis ')}`, { index: s.index }));
     }
@@ -106,12 +124,12 @@ export function checkPath(resolved, ctx) {
   return out;
 }
 
-export function checkOps(ops, { buildVolume: bv }) {
+export function checkOps(ops, { buildVolume: bv, zOffset = 0 }) {
   const out = [];
   const eps = 1e-6;
   const pos = { X: null, Y: null, Z: null };
-  const lim = { X: bv.x, Y: bv.y, Z: bv.z };
-  const low = { X: bv.minX || 0, Y: bv.minY || 0, Z: 0 };
+  const lim = { X: bv.x, Y: bv.y, Z: bv.z - zOffset };
+  const low = { X: bv.minX || 0, Y: bv.minY || 0, Z: Math.max(0, -zOffset) };
   let reported = 0;
   const AXES = ['X', 'Y', 'Z'];
   for (const op of ops) {
@@ -184,6 +202,9 @@ export function checkGcodeText(gcode, { top, bbox = null, frame = 'bambu' }) {
   }
   const startIdx = lines.findIndex(l => l.startsWith('; sliceup toolpath start'));
   const endIdx = lines.findIndex(l => l.startsWith('; sliceup toolpath end'));
+  if (endIdx >= 0 && !lines.slice(endIdx + 1).some(l => HEATERS_OFF.test(l.split(';')[0]))) {
+    out.push(msg('error', 'end-heaters', 'Der Endcode schaltet die Heizungen nicht aus (M104 S0, M140 S0, TURN_OFF_HEATERS, END_PRINT oder PRINT_END fehlt)'));
+  }
   if (endIdx >= 0) {
     const rect = bbox ? {
       minX: bbox.minX - LIMITS.endBboxMargin, maxX: bbox.maxX + LIMITS.endBboxMargin,

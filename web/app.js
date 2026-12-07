@@ -202,6 +202,7 @@ function printNotes(s) {
   if (s.material === 'ASA') out.push(tr('ASA: Tür und Deckel schliessen und die Kammer vorheizen lassen, sie wird etwa 50 Grad warm. Bisher nur mit Wave und Düse 0.8 gedruckt.'));
   if (wave && (s.printer === 'BAMBU_X2D' || s.printer === 'BAMBU_X2DR') && s.material === 'PLA' && s.bbox && Math.max(s.bbox.maxX - s.bbox.minX, s.bbox.maxY - s.bbox.minY) > 200) out.push(tr('Am X2D kommt die Seitenluft hinten schwächer an. Sehr breite Wave Formen zuerst klein testen.'));
   if (wave) out.push(tr('Wave am Drucker auf 100 % lassen. Schneller wird die Wand flach.'));
+  if (pr && /^RATRIG/.test(pr.key)) out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Für die 2.4 Düse im Abschnitt [extruder] max_extrude_cross_section: 50 setzen.'));
   if (pr && !/^RATRIG/.test(pr.key) && state.detection === false) out.push(tr('Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.'));
   return out;
 }
