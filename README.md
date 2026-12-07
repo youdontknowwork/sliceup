@@ -8,6 +8,10 @@ sliceup does not cut an STL into slices. You draw a shape (side profile, outline
 
 **Try it:** https://sliceup.xyz (no install, no account, runs fully in your browser)
 
+![sliceup: draw the shape](docs/images/shape.jpg)
+
+![sliceup: the toolpath of a Wave lamp shade](docs/images/toolpath.jpg)
+
 [![Support sliceup on Ko-fi](https://img.shields.io/badge/Support%20sliceup-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/sliceup)
 
 ## Print modes
