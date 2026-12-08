@@ -303,7 +303,7 @@ h3.fh { display: flex; align-items: center; gap: 8px; }
 .cards.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.card:disabled, .chips button:disabled { opacity: .38; cursor: not-allowed; }
+.card:disabled, .card[aria-disabled="true"], .chips button:disabled { opacity: .38; cursor: not-allowed; }
 button.card { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 13px; padding: 7px 6px 7px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; transition: border-color .15s, background .15s, transform .15s; }
 button.card:hover { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); transform: translateY(-1px); }
 button.card .ci { display: block; width: 100%; color: var(--blue); }
@@ -829,7 +829,7 @@ button.card strong { font-size: 12px; font-weight: 600; }
 .cards.modes button.card { padding: 9px 4px 8px; }
 button.card[aria-pressed="true"], .vmo[aria-pressed="true"] { background: var(--blue-soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--blue); }
 button.card[aria-pressed="true"] strong, .vmo[aria-pressed="true"] strong { color: var(--blue); }
-.card:disabled, .chips button:disabled { opacity: 0.4; }
+.card:disabled, .card[aria-disabled="true"], .chips button:disabled { opacity: 0.4; }
 .vmo { border-radius: 12px; font-size: 12px; }
 .shapes { gap: 4px; }
 .shape { border-radius: 10px; }
