@@ -15,6 +15,7 @@ import { startMotion } from './motion.js';
 import { tr, tk, tMsg, getLang, setLang, onLang } from './i18n.js';
 import { createAbout } from './about.js';
 import { createReport } from './report.js';
+import { createPrinterImport, loadCustomPrinters, customEntry, IMPORT_KEY } from './printer-import.js';
 import WISSEN from '../wissen/SKILL.md';
 
 const PRINTERS = [
@@ -31,9 +32,10 @@ const PRINTERS = [
   { key: 'BAMBU_H2C', label: tk('Bambu H2C rechte Düse'), short: 'h2c_rechts', nozzles: [0.4, 0.8], materials: ['PLA', 'PETG'], untested: true, enclosed: true },
   { key: 'RATRIG_VC4_500', label: 'RatRig V-Core 4', short: 'ratrig', nozzles: [2.4], materials: ['PLA'] }
 ];
+const BUILTIN = PRINTERS.length;
 const MATERIALS = [['PLA', 'PLA'], ['PETG', 'PETG'], ['ASA', 'ASA Beta']];
 const isBambuKey = key => /^(A1|A1MINI|P1S|H2S|BAMBU_)/.test(key);
-const printerItems = () => PRINTERS.map(p => [p.key, p.untested ? tr('{name}, ungedruckt', { name: tr(p.label) }) : tr(p.label)]);
+const printerItems = () => [...PRINTERS.map(p => [p.key, p.custom ? tr('{name}, eigenes Profil', { name: p.label }) : p.untested ? tr('{name}, ungedruckt', { name: tr(p.label) }) : tr(p.label)]), [IMPORT_KEY, tr('Anderer Drucker: G-Code einlesen ...')]];
 const PLATES = [['textured', 'Textured PEI'], ['smooth', tk('High Temp (glatt)')], ['cool', 'Cool Plate'], ['eng', 'Engineering'], ['supertack', 'Supertack']];
 const COLOR_LABEL = { Filament: tk('Filament'), Rolle: tk('Rolle'), Volumenstrom: tk('Volumenstrom'), Tempo: tk('Tempo'), Luefter: tk('Lüfter'), Kalibrierfeld: tk('Kalibrierfeld') };
 const BED_MARGIN = 5;
@@ -48,6 +50,15 @@ const state = {
   material: store.get('sliceup.material', 'PLA'), plate: 'textured', detection: true
 };
 const profiles = {};
+function syncCustom() {
+  const all = loadCustomPrinters();
+  PRINTERS.splice(BUILTIN);
+  for (const p of Object.values(all)) {
+    if (!p || !/^EIGEN_/.test(p.schluessel) || !Array.isArray(p.duesen) || !p.duesen.length) continue;
+    profiles[p.schluessel] = p;
+    PRINTERS.push(customEntry(p));
+  }
+}
 let result = null, pk = null, viewer = null, timer = null, gen = null, creator = null, runSeq = 0, busy = false, stale = false, lastError = null;
 const loading = {};
 
@@ -203,8 +214,10 @@ function printNotes(s) {
   if (s.material === 'ASA') out.push(tr('ASA: Tür und Deckel schliessen und die Kammer vorheizen lassen, sie wird etwa 50 Grad warm. Bisher nur mit Wave und Düse 0.8 gedruckt.'));
   if (wave && (s.printer === 'BAMBU_X2D' || s.printer === 'BAMBU_X2DR') && s.material === 'PLA' && s.bbox && Math.max(s.bbox.maxX - s.bbox.minX, s.bbox.maxY - s.bbox.minY) > 200) out.push(tr('Am X2D kommt die Seitenluft hinten schwächer an. Sehr breite Wave Formen zuerst klein testen.'));
   if (wave) out.push(tr('Wave am Drucker auf 100 % lassen. Schneller wird die Wand flach.'));
+  if (pr && pr.custom) out.push(tr('Eigenes Druckerprofil aus deinem G-Code. sliceup hat damit noch nie gedruckt: den ersten Druck klein halten und beim Start dabeibleiben.'));
+  if (pr && pr.custom && pr.flavor === 'klipper') out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Bei Wave im Abschnitt [extruder] einen grösseren Wert setzen.'));
   if (pr && /^RATRIG/.test(pr.key)) out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Für die 2.4 Düse im Abschnitt [extruder] max_extrude_cross_section: 50 setzen.'));
-  if (pr && !/^RATRIG/.test(pr.key) && state.detection === false) out.push(tr('Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.'));
+  if (pr && !/^RATRIG/.test(pr.key) && !pr.custom && state.detection === false) out.push(tr('Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.'));
   return out;
 }
 
@@ -570,6 +583,7 @@ function init() {
   $('version').textContent = VERSION;
   viewer = new PathViewer($('view'));
   gen = new Generator();
+  syncCustom();
   if (!PRINTERS.some(p => p.key === state.printer)) state.printer = 'BAMBU_X2D';
   if (!MATERIALS.some(([m]) => m === state.material)) state.material = 'PLA';
   fillSelect($('printer'), printerItems(), state.printer);
@@ -596,7 +610,26 @@ function init() {
   $('overhang').addEventListener('change', e => creator.setOverhang(e.target.checked));
   creator.setOverhang(creator.overhang);
 
+  const printerImport = createPrinterImport({
+    saveFile: (name, data, type) => offerFile(name, data, type),
+    onAdded: (p, nozzle) => {
+      syncCustom();
+      state.printer = p.schluessel; state.nozzle = nozzle;
+      fillSelect($('printer'), printerItems(), state.printer);
+      store.set('sliceup.printer', state.printer); markStale(); bambuFields(); nozzleOptions(); store.set('sliceup.nozzle', state.nozzle); store.set('sliceup.material', state.material); printerChanged({ frame: true });
+    },
+    onRemoved: key => {
+      delete profiles[key];
+      syncCustom();
+      const was = state.printer === key;
+      if (was) state.printer = 'BAMBU_X2D';
+      fillSelect($('printer'), printerItems(), state.printer);
+      if (was) { store.set('sliceup.printer', state.printer); markStale(); bambuFields(); nozzleOptions(); printerChanged({ frame: true }); }
+    }
+  });
+  onLang(printerImport.retext);
   $('printer').addEventListener('change', e => {
+    if (e.target.value === IMPORT_KEY) { e.target.value = state.printer; printerImport.open(); return; }
     state.printer = e.target.value; store.set('sliceup.printer', state.printer); markStale(); bambuFields(); nozzleOptions(); store.set('sliceup.nozzle', state.nozzle); store.set('sliceup.material', state.material); printerChanged({ frame: true });
   });
   $('nozzle').addEventListener('change', e => { state.nozzle = Number(e.target.value); store.set('sliceup.nozzle', state.nozzle); nozzleOptions(); store.set('sliceup.material', state.material); printerChanged({ keepView: true }); });

@@ -1,7 +1,8 @@
-import { MATERIALS } from './constants.js';
+import { MATERIALS, LIMITS } from './constants.js';
 import { readZip } from './zip.js';
 import { safeText } from './format.js';
 import { HEATERS_OFF } from './safety.js';
+import { nozzleKey } from './profile.js';
 
 export async function importPrinterFile(bytes, opts = {}) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -140,7 +141,7 @@ function parameterizeStart(block, { nozzleTemps, bedTemps, layerCount, template 
       c = c.replace(/(\sS)(\d+(?:\.\d+)?)/, (m, h, v) => (isNoz(+v) && +v > 0 ? (changed++, `${h}[NOZZLE_TEMP]`) : m));
     } else if (/^M1[49]0$/i.test(cmd)) {
       c = c.replace(/(\sS)(\d+(?:\.\d+)?)/, (m, h, v) => (isBed(+v) && +v > 0 ? (changed++, `${h}[BED_TEMP]`) : m));
-    } else if (/^[A-Z_][A-Z0-9_]*$/.test(cmd) && !/^[GMT]\d/.test(cmd)) {
+    } else if (/^[A-Z_][A-Z0-9_]*$/.test(cmd) && (!/^[GMT]\d/.test(cmd) || /=/.test(c))) {
       c = c.replace(/([A-Za-z_][A-Za-z0-9_]*)=(-?\d+(?:\.\d+)?)/g, (m, key, v) => {
         const role = roles[key.toUpperCase()] || roleByName(key);
         if (!role) return m;
@@ -163,11 +164,13 @@ function parameterizeEnd(block, { oldTop, maxZ }) {
     const code = line.split(';')[0].trim();
     if (/^G91\b/.test(code)) rel = true;
     if (/^G90\b/.test(code)) rel = false;
-    if (rel || !/^G[01]\b/.test(code)) return line;
+    if (rel || !/^G[0-3]\b/.test(code)) return line;
     return line.replace(/(\sZ)(\d+(?:\.\d+)?)/, (m, h, v) => {
       const z = +v;
-      if (oldTop != null && z >= oldTop - 1e-6 && z < maxZ - 0.5) { changed++; return `${h}[Z_PARK]`; }
-      return m;
+      if (oldTop == null || z < oldTop - 1e-6 || z >= maxZ - 0.5) return m;
+      changed++;
+      if (/^G[01]\b/.test(code)) return `${h}[Z_PARK]`;
+      return `${h}[=TOP+${+Math.max(LIMITS.zEndMinClearance, z - oldTop).toFixed(3)}]`;
     });
   });
   return { lines: out, notes: changed ? [`Endcode: ${changed} feste Z Hoehe(n) des alten Teils durch [Z_PARK] (Teilhoehe + Abstand) ersetzt`] : [] };
@@ -203,7 +206,7 @@ export function importPrinterGcode(text, { name = null } = {}) {
   const found = { generator: `${gen.name} ${gen.version}`.trim() };
 
   if (/bambu/i.test(cfg.printer_model || '') || /BBL/.test(cfg.printer_settings_id || '')) {
-    throw new Error('Das ist ein Bambu Lab Drucker. Die sind in sliceup schon eingebaut (A1, A1 mini, X2D), bitte dort auswaehlen.');
+    throw new Error('Das ist ein Bambu Lab Drucker. Die sind in sliceup schon eingebaut, bitte oben in der Druckerliste auswaehlen.');
   }
 
   const fl = (cfg.gcode_flavor || cura.FLAVOR || '').toLowerCase().trim();
@@ -294,7 +297,7 @@ export function importPrinterGcode(text, { name = null } = {}) {
   const maxFlow = rawFlow > 0 ? limitValue('Volumenstrom', rawFlow, 0.5, 60, warnings) : null;
 
   const printerName = safeText(name || cfg.printer_model || cfg.printer_settings_id || cura['TARGET_MACHINE.NAME'] || 'Eigener Drucker').trim().slice(0, 80) || 'Eigener Drucker';
-  const nk = String(+nozzle.toFixed(2));
+  const nk = nozzleKey(nozzle);
   const tplEntry = {
     quelle: `Aus G-Code importiert (${found.generator}), ${new Date().toISOString().slice(0, 10)}`,
     start: ps.lines.join('\n') + '\n',
@@ -338,4 +341,15 @@ export function importPrinterGcode(text, { name = null } = {}) {
   });
   if (zOffset) notes.push(`Z Offset ${zOffset} mm aus dem Slicer wird auf jede Z Hoehe addiert, wie im Slicer.`);
   return { profile, notes, warnings, found };
+}
+
+export function mergePrinterProfiles(old, next) {
+  if (!old || old.schluessel !== next.schluessel) return next;
+  const duesen = [...new Set([...(old.duesen || []), ...(next.duesen || [])])].sort((a, b) => a - b);
+  return {
+    ...old, ...next, duesen,
+    retract: { ...(old.retract || {}), ...(next.retract || {}) },
+    gcode: { ...(old.gcode || {}), ...(next.gcode || {}) },
+    temperaturen: { ...(old.temperaturen || {}), ...(next.temperaturen || {}) }
+  };
 }

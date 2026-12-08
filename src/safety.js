@@ -233,7 +233,7 @@ export function checkGcodeText(gcode, { top, bbox = null, frame = 'bambu' }) {
       const code = lines[i].split(';')[0].trim();
       if (/^G91\b/.test(code)) { relative = true; continue; }
       if (/^G90\b/.test(code)) { relative = false; continue; }
-      if (!/^G[01]\b/.test(code)) continue;
+      if (!/^G[0-3]\b/.test(code)) continue;
       const w = {};
       for (const m of code.matchAll(/\b([XYZ])(-?[\d.]+)/g)) w[m[1]] = parseFloat(m[2]);
       const prev = { ...p };
