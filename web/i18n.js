@@ -289,8 +289,6 @@ const EN = {
   '{name} weniger': 'fewer {name}',
   '{name} mehr': 'more {name}',
   'rundum': 'around',
-  'Ein Zug verschiebt alle Punkte dieser Höhe gleich': 'One drag moves all points at this height together',
-  'ganze Reihe': 'whole row',
   'Zurücksetzen': 'Reset',
   'Kreisend': 'Circling',
   'Acht': 'Figure 8',

@@ -227,9 +227,9 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   let D = blank();
   if (lastD && sig(lastD) === sig(D)) lastD = null;
   const hist = new History(D);
-  const ui = Object.assign({ step: 'form', cageEdit: false, cageRow: false, drawProfile: false, sym: 6, mirror: true, gallery: false, overhang: true }, store.get(STORE_UI, {}));
+  const ui = Object.assign({ step: 'form', cageEdit: false, drawProfile: false, sym: 6, mirror: true, gallery: false, overhang: true }, store.get(STORE_UI, {}));
   ui.gallery = false; ui.newView = false;
-  if (!ui.cageV3) { ui.cageRow = false; ui.cageV3 = true; }
+  delete ui.cageRow; delete ui.cageV3;
   ui.step = 'form';
   if (!['seite', 'grundriss'].includes(ui.formSub)) ui.formSub = 'seite';
   let active = false, view = 'form', sf = null, shape = null, shapeKey = '', previewErr = null, fitted = false;
@@ -1317,7 +1317,6 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     rasterEl.append(
       stepper(tr('rundum'), c.cols, 3, 24, v => { D.cage = resampleCage(D.cage, v, c.rows); changed(true); handlesDirty = true; updateRaster(); }),
       stepper(tr('Höhe'), c.rows, 2, 10, v => { D.cage = resampleCage(D.cage, c.cols, v); changed(true); handlesDirty = true; updateRaster(); }),
-      el('label', { class: 'rcheck', title: tr('Ein Zug verschiebt alle Punkte dieser Höhe gleich') }, [el('input', { type: 'checkbox', checked: ui.cageRow, onchange: e => { ui.cageRow = e.target.checked; saveUi(); } }), el('span', { text: tr('ganze Reihe') })]),
       el('button', { type: 'button', class: 'rstep wide', text: tr('Zurücksetzen'), disabled: !D.cage || D.cage.f.every(v => Math.abs(v - 1) < 1e-3), onclick: () => { if (D.cage) { D.cage = { ...D.cage, f: D.cage.f.map(() => 1) }; changed(true); updateRaster(); } } }));
   }
   const cageOf = () => D.cage || { cols: 8, rows: 4, f: new Array(32).fill(1) };
@@ -1426,9 +1425,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       if (!p) return;
       const r = Math.max(1, (p.x - c.x) * Math.cos(drag.u * TAU) + (p.y - c.y) * Math.sin(drag.u * TAU));
       const ratio = clamp((r - drag.off) / drag.r0, 0.3, 3);
-      const { cols } = D.cage;
-      const ks = ui.cageRow ? Array.from({ length: cols }, (_, i) => drag.j * cols + i) : [drag.k];
-      for (const k of ks) D.cage.f[k] = +clamp(drag.f0[k] * ratio, 0.3, 2.5).toFixed(3);
+      D.cage.f[drag.k] = +clamp(drag.f0[drag.k] * ratio, 0.3, 2.5).toFixed(3);
       changed(false);
     }
   });
