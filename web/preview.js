@@ -32,7 +32,7 @@ varying float vPhase; varying float vOver; varying vec2 vUv2; varying vec3 vWorl
     if (zz > 0.0) {
       float row = floor(zz / uRowH);
       float y = fract(zz / uRowH);
-      float cx = vUv2.x * uCells + (uLattice == 3 ? 0.5 * row : 0.0);
+      float cx = fract(vUv2.x) * uCells + (uLattice == 3 ? 0.5 * row : 0.0);
       float x = fract(cx);
       float wx = uStrand * uCells / max(uCirc, 1.0);
       float wy = uStrand / uRowH;
@@ -54,7 +54,7 @@ varying float vPhase; varying float vOver; varying vec2 vUv2; varying vec3 vWorl
   float over = smoothstep(uLimit + 1.5, uLimit + 9.0, vOver) * uShowOver;
   diffuseColor.rgb = mix(diffuseColor.rgb, uBad, over * 0.85);
   if (uHi.w > 0.0) {
-    float du = abs(vUv2.x - uHi.x); du = min(du, 1.0 - du);
+    float du = abs(fract(vUv2.x) - uHi.x); du = min(du, 1.0 - du);
     float d = length(vec2(du * uCirc, vWorld.z - uHi.y));
     float ring = smoothstep(uHi.z * 0.18, 0.0, abs(d - uHi.z));
     diffuseColor.rgb = mix(diffuseColor.rgb, uHiColor, ring * 0.9);
@@ -163,8 +163,8 @@ export class BodyView {
     this.mat = bodyMaterial();
     const pm = new THREE.PMREMGenerator(viewer.renderer);
     this.mat.envMap = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.mat.envMapIntensity = 0.45;
-    this.mat.roughness = 0.38;
+    this.mat.envMapIntensity = 0.6;
+    this.mat.roughness = 0.32;
     pm.dispose();
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
     this.mesh.frustumCulled = false;
