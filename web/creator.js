@@ -90,9 +90,11 @@ function toggle(label, checked, on, title) {
 function cards(items, value, on, cls = 'cards') {
   const row = el('div', { class: cls });
   for (const it of items) {
-    const b = el('button', { type: 'button', class: 'card', 'aria-pressed': String(it.key === value), title: it.off ? it.offTitle || tr('Nur mit Düse 0.4') : it.sub || it.title, disabled: !!it.off },
+    const soft = it.off && it.onOff;
+    const b = el('button', { type: 'button', class: 'card', 'aria-pressed': String(it.key === value), title: it.off ? it.offTitle || tr('Nur mit Düse 0.4') : it.sub || it.title, disabled: !!it.off && !soft },
       [el('span', { class: 'ci', html: it.icon }), el('strong', { text: it.title }), it.sub ? el('small', { text: it.sub }) : null]);
-    b.addEventListener('click', () => { for (const x of row.children) x.setAttribute('aria-pressed', String(x === b)); on(it.key); });
+    if (soft) b.setAttribute('aria-disabled', 'true');
+    b.addEventListener('click', () => { if (soft) { it.onOff(); return; } for (const x of row.children) x.setAttribute('aria-pressed', String(x === b)); on(it.key); });
     row.append(b);
   }
   return row;
@@ -976,9 +978,11 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     const items = MODE_CARDS.map(k => ({
       key: k, title: MODE_INFO[k][0], sub: tr(MODE_INFO[k][1]), icon: svg('0 0 60 36', MODE_INFO[k][2]),
       off: (k === 'vortex' && !modeAllowed('vortex', n)) || (k === 'wave' && hasPattern),
-      offTitle: k === 'wave' ? tr('Wave hat keine geschlossene Wand, darum geht kein Muster dazu') : null
+      offTitle: k === 'wave' ? tr('Wave hat keine geschlossene Wand, darum geht kein Muster dazu') : null,
+      onOff: k === 'wave' && hasPattern ? () => showWaveBlock() : null
     }));
     const opts = el('div', { class: 'fsub' });
+    const waveBlock = el('div', {});
     box.append(cards(items, cardOf(modeFor(D.mode, n)), v => {
       const wasOpen = STRAND_MODES.has(D.mode);
       const nv = v === 'wave' ? (STRAND_MODES.has(D.mode) ? modeFor(D.mode, n) : 'lace') : v;
@@ -988,16 +992,17 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       if (STRAND_MODES.has(nv) && !wasOpen && onWave) onWave();
       markSteps();
     }, 'cards modes'));
-    if (hasPattern) {
+    function showWaveBlock() {
+      if (waveBlock.childElementCount) return;
       const go = el('button', { type: 'button', class: 'ghost', text: tr('Muster {name} entfernen und Wave wählen', { name: tr(PATTERN_LABEL[D.pattern] || D.pattern) }) });
       go.addEventListener('click', () => {
         D.pattern = 'none'; D.mode = 'lace';
         changed(true); markSteps(); render();
         if (onWave) onWave();
       });
-      box.append(hint(tr('Wave hat keine geschlossene Wand, darum geht das Muster {name} nicht dazu.', { name: tr(PATTERN_LABEL[D.pattern] || D.pattern) })), go);
+      waveBlock.append(hint(tr('Wave hat keine geschlossene Wand, darum geht das Muster {name} nicht dazu.', { name: tr(PATTERN_LABEL[D.pattern] || D.pattern) })), go);
     }
-    box.append(opts);
+    box.append(waveBlock, opts);
     const stepChips = (k, mode = D.mode) => {
       const e = (MODE_STEPS[mode] || []).find(x => x[0] === k);
       if (!e) return null;
