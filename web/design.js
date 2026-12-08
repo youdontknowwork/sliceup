@@ -20,20 +20,21 @@ export const MODE_VALS = {
   swell: [['swellCount', tk('Wellen'), 3, 8, 1, 4, ''], ['swellThick', tk('Lagendicke'), 1, 2, 0.5, 2, '×']],
   vortex: [['vortexRadius', tk('Schlaufe'), 0.6, 2.5, 0.1, 0.6, 'mm']]
 };
+export const waveRowLocked = (D, nozzle) => (Number(nozzle) || 0.4) <= 0.45 && !(D.modeVals && D.modeVals.rowUnlock);
 export function waveRow(D, mode, nozzle) {
   const n = Number(nozzle) || 0.4;
   const f = Math.min(1.67, Math.max(1, Number(D.modeVals.rowStep) || 1));
-  if (f < 1.001 || n > 0.85) return null;
+  if (f < 1.001 || n > 0.85 || waveRowLocked(D, n)) return null;
   const base = mode === 'mesh' ? 1.2 : n < 0.6 ? 0.9 : 1.0;
   return +(base * f).toFixed(2);
 }
 export function wavePasses(D, mode, nozzle) {
   const e = MODE_STEPS[mode].find(x => x[0] === 'passes');
   const v = Math.round(Number(D.modeVals && D.modeVals.passes));
-  if ((Number(nozzle) || 0.4) > 0.6) return 1;
+  if (!wavePassesFree(nozzle)) return 1;
   return v >= 1 && v <= 3 ? v : e[3];
 }
-export const wavePassesFree = nozzle => (Number(nozzle) || 0.4) <= 0.6;
+export const wavePassesFree = nozzle => { const n = Number(nozzle) || 0.4; return n > 0.45 && n <= 0.6; };
 export function waveNotches(D) {
   const k = D.outline === 'polygon' ? Math.round(D.sides) : D.outline === 'flower' || D.outline === 'star' ? Math.round(D.petals) : 0;
   if (!(k >= 2) || Math.abs(+D.twist || 0) > 1e-6 || Math.abs((D.aspect ?? 1) - 1) > 1e-6) return null;

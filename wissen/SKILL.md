@@ -12,10 +12,10 @@ The whole object is printed as one continuous path without retracting or stoppin
 - Still: smooth spiral like vase mode.
 - Sinus: the layer height waves up and down along the path.
 - Vortex: loops pushed outward.
-- Wave: strands are drawn freely through the air in zigzag fields. Each row lands with a foot on the row below. Rounds side by side: single, double, triple. Double looks nicer and is a bit stronger than single.
+- Wave: strands are drawn freely through the air in zigzag fields. Each row lands with a foot on the row below. Nozzle 0.4 and 0.8 always print one round (double and triple left a visible seam). With nozzle 0.4 the row height fine is the tested default, medium and high are locked as experimental and need to be unlocked on the page.
 
 ## What a person can change
-- On the page: shape (side profile, outline from above, height, width, twist, pattern), print mode, Wave rounds, reinforcement (nozzle 0.4 only), bottom, lamp foot and diffuser, printer, nozzle, material (PLA, PETG, ASA beta only X2D nozzle 0.8 Wave), build plate, bed detection.
+- On the page: shape (side profile, outline from above, height, width, twist, pattern), print mode, Wave row height, reinforcement (nozzle 0.4 only), bottom, lamp foot and diffuser, printer, nozzle, material (PLA, PETG, ASA beta only X2D nozzle 0.8 Wave), build plate, bed detection.
 - The page calculates speed, temperatures, fan and chamber itself. There are no fields to type these numbers. Never tell people to type speed or temperature values.
 - At the printer: speed level, drying filament, cleaning the plate, opening or closing door and lid.
 - Printer profiles marked "not yet printed" have never run on the real printer.
