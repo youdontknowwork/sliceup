@@ -194,6 +194,17 @@ function convertLayerGcode(tpl) {
 
 const FLAVORS = { klipper: 'klipper', marlin: 'marlin', marlin2: 'marlin', marlinlegacy: 'marlin', 'marlin(legacy)': 'marlin', repetier: 'marlin', smoothie: 'marlin', reprapfirmware: 'reprap', reprap: 'reprap', 'reprap (rrf)': 'reprap', rrf: 'reprap' };
 
+function inscribedDiameter(pts) {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  let r = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len > 1e-9) r = Math.min(r, Math.abs((bx - ax) * (ay - cy) - (ax - cx) * (by - ay)) / len);
+  }
+  return Number.isFinite(r) ? Math.floor(2 * r) : null;
+}
+
 const slug = s => String(s || 'DRUCKER').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'DRUCKER';
 
 export function importPrinterGcode(text, { name = null } = {}) {
@@ -226,13 +237,15 @@ export function importPrinterGcode(text, { name = null } = {}) {
   const material = MATERIALS[matRaw] ? matRaw : null;
   found.material = matRaw || null;
 
-  let bed = null;
+  let bed = null, inscribed = null;
   const area = cfg.printable_area || cfg.bed_shape;
   if (area) {
     const pts = area.split(',').map(p => p.split('x').map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite));
     if (pts.length >= 3) {
       const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
       bed = { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+      const rect = pts.every(([x, y]) => (x === bed.minX || x === bed.maxX) && (y === bed.minY || y === bed.maxY));
+      if (!rect) inscribed = inscribedDiameter(pts);
     }
   }
   const height = num(cfg.printable_height) ?? num(cfg.max_print_height) ?? null;
@@ -240,9 +253,8 @@ export function importPrinterGcode(text, { name = null } = {}) {
     warnings.push('Bauraum nicht in der Datei: bitte Breite, Tiefe und Hoehe von Hand pruefen (Annahme 220 x 220 x 250).');
     bed = { minX: 0, minY: 0, maxX: 220, maxY: 220 };
   }
-  if (bed.minX < 0 || bed.minY < 0) warnings.push(`Bett beginnt bei negativen Koordinaten (${bed.minX}, ${bed.minY}), sliceup nutzt nur den positiven Teil.`);
-  for (const k of ['minX', 'minY', 'maxX', 'maxY']) bed[k] = limitValue(`Bett ${k}`, bed[k], -100, 1000, warnings);
-  if (!(bed.maxX - Math.max(0, bed.minX) >= 20 && bed.maxY - Math.max(0, bed.minY) >= 20)) throw new Error('Bauraum aus der Datei ist kleiner als 20 x 20 mm, so nicht verwendbar.');
+  for (const k of ['minX', 'minY', 'maxX', 'maxY']) bed[k] = limitValue(`Bett ${k}`, bed[k], -1000, 1000, warnings);
+  if (!(bed.maxX > 0 && bed.maxY > 0 && bed.maxX - bed.minX >= 20 && bed.maxY - bed.minY >= 20)) throw new Error('Bauraum aus der Datei ist kleiner als 20 x 20 mm, so nicht verwendbar.');
   const bz = limitValue('Druckhoehe', height ?? 250, 20, 1000, warnings);
   if (height == null && bed) warnings.push('Druckhoehe nicht gefunden, 250 mm angenommen.');
 
@@ -316,9 +328,9 @@ export function importPrinterGcode(text, { name = null } = {}) {
     duesen: [+nozzle.toFixed(2)],
     materialien: Object.keys(MATERIALS),
     bauraum: { x: bed.maxX, y: bed.maxY, z: bz },
-    max_modell: null,
+    max_modell: inscribed ? { diameter: inscribed } : null,
     bettmitte: null,
-    platte: { x: bed.maxX - Math.max(0, bed.minX), y: bed.maxY - Math.max(0, bed.minY) },
+    platte: { x: bed.maxX - bed.minX, y: bed.maxY - bed.minY },
     z_offset: zOffset || 0,
     max_flow: maxFlow,
     temperaturen: temps,
@@ -329,13 +341,13 @@ export function importPrinterGcode(text, { name = null } = {}) {
     importiert: { slicer: found.generator, datum: new Date().toISOString().slice(0, 10), material: found.material, teilhoehe: oldTop, schichten: layerCount },
     hinweis: `Aus einem ${found.generator} G-Code erzeugt. Am Drucker ungetestet.` + (flavor === 'klipper' ? ' Klipper bricht ab, wenn eine Bewegung mehr als max_extrude_cross_section (Standard 4 x nozzle_diameter^2 aus printer.cfg) extrudiert; sliceup nimmt 4 x Duese^2 an.' : '')
   };
-  if (bed.minX > 0 || bed.minY > 0) {
+  if (bed.minX !== 0 || bed.minY !== 0) {
     const poly = `${bed.minX}x${bed.minY},${bed.maxX}x${bed.minY},${bed.maxX}x${bed.maxY},${bed.minX}x${bed.maxY}`;
     profile.druckbarer_bereich_extruder = `${poly}#${poly}`;
     profile.bettmitte = { x: (bed.minX + bed.maxX) / 2, y: (bed.minY + bed.maxY) / 2 };
   }
   Object.assign(found, {
-    name: printerName, nozzle, bed: `${profile.platte.x} x ${profile.platte.y} x ${bz} mm`, zOffset, retract: `${rl} mm, ${rs} mm/s, Z Hub ${hop} mm`,
+    name: printerName, nozzle, bed: inscribed ? `Ø ${inscribed} x ${bz} mm` : `${profile.platte.x} x ${profile.platte.y} x ${bz} mm`, zOffset, retract: `${rl} mm, ${rs} mm/s, Z Hub ${hop} mm`,
     maxFlow, nozzleTemp: nt1 || nozzleTemps[0] || null, bedTemp: bt1 ?? bedTemps[0] ?? null, startLines: ps.lines.length, endLines: pe.lines.length,
     layerGcode: lc.text || null
   });

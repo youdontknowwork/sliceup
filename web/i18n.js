@@ -407,6 +407,7 @@ const EN = {
   'Name in der Liste': 'Name in the list',
   'Drucker übernehmen': 'Add printer',
   'Der G-Code bleibt in deinem Browser und wird nicht hochgeladen. Das Profil ist am Drucker ungetestet: den ersten Druck klein halten und beim Start dabeibleiben.': 'The G-code stays in your browser and is not uploaded. The profile is untested on the printer: keep the first print small and stay with the printer at the start.',
+  '{len} mm, {speed} mm/s, Z Hub {hop} mm': '{len} mm, {speed} mm/s, Z hop {hop} mm',
   'Rechnung abgebrochen': 'Calculation aborted'
 };
 
@@ -559,6 +560,11 @@ const FRAG = [
   [/^Endcode nicht gefunden: nur Heizungen und Luefter aus\.$/, 'End code not found: only heaters and fan off.'],
   [/^Im Endcode schaltet nichts die Heizungen aus:.*$/s, 'Nothing in the end code turns the heaters off: sliceup adds M104 S0 and M140 S0.'],
   [/^Schichtwechsel Zeilen mit unbekannten Platzhaltern weggelassen: (.*)$/s, 'Layer change lines with unknown placeholders left out: $1'],
+  [/^(Bett minX|Bett minY|Bett maxX|Bett maxY|Druckhoehe|Rueckzug|Rueckzugtempo|Tempo nach dem Rueckzug|Z Hub|Volumenstrom) (\S+) aus der Datei ausserhalb (\S+) bis (\S+), (\S+) verwendet\.$/, m => `${({ 'Bett minX': 'Bed minX', 'Bett minY': 'Bed minY', 'Bett maxX': 'Bed maxX', 'Bett maxY': 'Bed maxY', Druckhoehe: 'Print height', Rueckzug: 'Retraction', Rueckzugtempo: 'Retraction speed', 'Tempo nach dem Rueckzug': 'Deretraction speed', 'Z Hub': 'Z hop', Volumenstrom: 'Volumetric flow' })[m[1]]} ${m[2]} from the file is outside ${m[3]} to ${m[4]}, ${m[5]} used.`],
+  [/^Z Offset (\S+) mm aus dem Slicer wird auf jede Z Hoehe addiert, wie im Slicer\.$/, 'Z offset $1 mm from the slicer is added to every Z height, as in the slicer.'],
+  [/^Bauraum aus der Datei ist kleiner als 20 x 20 mm, so nicht verwendbar\.$/, 'The build volume in the file is smaller than 20 x 20 mm and cannot be used.'],
+  [/^Z Offset (\S+) mm aus der Datei ist ausserhalb von -1 bis 1 mm\..*$/s, 'Z offset $1 mm in the file is outside -1 to 1 mm. Check it in the slicer and export again.'],
+  [/^Firmware (\S+) \(Ultimaker\) wird nicht unterstuetzt\.$/, 'Firmware $1 (Ultimaker) is not supported.'],
   [/^Filament (\S+) mm: sliceup rechnet mit 1\.75 mm, die Extrusion waere falsch\.$/, 'Filament $1 mm: sliceup assumes 1.75 mm, the extrusion would be wrong.'],
   [/Drehverschluss/g, 'twist lock']
 ];

@@ -152,17 +152,18 @@ export class PathViewer {
   setBed(size, gridColor, plateColor = 0x2a2f37) {
     this.bedGroup.clear();
     const { x, y } = size;
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(x, y), new THREE.MeshBasicMaterial({ color: plateColor }));
-    plate.position.set(x / 2, y / 2, -0.02);
+    const x0 = Math.min(0, size.minX || 0), y0 = Math.min(0, size.minY || 0);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(x - x0, y - y0), new THREE.MeshBasicMaterial({ color: plateColor }));
+    plate.position.set((x0 + x) / 2, (y0 + y) / 2, -0.02);
     this.bedGroup.add(plate);
     const pts = [];
-    for (let i = 0; i <= x; i += 10) pts.push(i, 0, 0, i, y, 0);
-    for (let j = 0; j <= y; j += 10) pts.push(0, j, 0, x, j, 0);
+    for (let i = Math.ceil(x0 / 10) * 10; i <= x; i += 10) pts.push(i, y0, 0, i, y, 0);
+    for (let j = Math.ceil(y0 / 10) * 10; j <= y; j += 10) pts.push(x0, j, 0, x, j, 0);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     this.bedGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: gridColor, transparent: true, opacity: 0.28 })));
     const eg = new THREE.BufferGeometry();
-    eg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.01, x, 0, 0.01, x, y, 0.01, 0, y, 0.01], 3));
+    eg.setAttribute('position', new THREE.Float32BufferAttribute([x0, y0, 0.01, x, y0, 0.01, x, y, 0.01, x0, y, 0.01], 3));
     this.bedGroup.add(new THREE.LineLoop(eg, new THREE.LineBasicMaterial({ color: gridColor, transparent: true, opacity: 0.85 })));
     this.bedSize = size;
     this.request();
