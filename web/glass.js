@@ -115,7 +115,7 @@ function open(sel) {
   const below = window.innerHeight - r.bottom - 10, above = r.top - 10;
   const up = h > below && above > below;
   pop.classList.toggle('up', up);
-  pop.style.maxHeight = `${Math.max(120, Math.min(380, up ? above : below))}px`;
+  pop.style.maxHeight = `${Math.max(120, Math.min(480, up ? above : below))}px`;
   pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
   pop.style.top = up ? `${Math.max(8, r.top - Math.min(h, above) - 6)}px` : `${r.bottom + 6}px`;
   mark();
