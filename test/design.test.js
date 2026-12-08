@@ -16,7 +16,7 @@ after(() => { unlinkSync(join(MIRROR, 'src')); rmSync(MIRROR, { recursive: true,
 
 const {
   MODE_VALS, STRAND_MODES, TEMPLATES, freshDesign, randomDesign, designToJob, spiralParams,
-  designShape, packDesign, unpackDesign, History, patternDepthMax, modeFor, holeFor, footFor, SOCKETS, scaleProfile, pointAngle, pointLength, setAngle, profileCurve, growFloorForHole, holeFits, maxRadius
+  designShape, packDesign, unpackDesign, History, patternDepthMax, modeFor, holeFor, footFor, SOCKETS, scaleProfile, pointAngle, pointLength, setAngle, profileCurve, growFloorForHole, holeFits, maxRadius, wavePassesFree, waveRowLocked
 } = await import(pathToFileURL(join(MIRROR, 'design.js')).href);
 
 const ctxOf = nozzle => ({ nozzle, material: 'PLA', center: { x: 128, y: 128 } });
@@ -73,7 +73,7 @@ test('Erstellen: Vortex mit jeder Duese, Schlaufe und Vorschub wachsen mit der D
   const pg = designToJob(D, { nozzle: 0.8, material: 'PETG' }).params;
   assert.deepEqual([pg.speed, pg.fanSpan, pg.fanJoin, pg.nozzleTemp], [6.5, 90, 90, 220], '0.8 PETG Wave Werte');
   assert.equal(designToJob(D, { nozzle: 0.4, material: 'PETG' }).params.speed, undefined, '0.4 PETG Wave Tempo aus Tabelle');
-  assert.equal(designToJob(D, { nozzle: 0.4, material: 'PLA' }).params.passes, 2);
+  assert.equal(designToJob(D, { nozzle: 0.4, material: 'PLA' }).params.passes, 1, '0.4 Wave einfach');
   assert.equal(modeFor('swell', 2.4), 'swell');
   assert.equal(modeFor('lace', 0.8), 'lace');
   assert.equal(D.mode, 'mesh', 'die Form selbst bleibt unveraendert');
@@ -168,11 +168,13 @@ test('Erstellen: Wave Reihe als Stufe auf den Wert der Duese', () => {
   D.profile = [[35, 0], [40, 60]];
   const row = (mode, step, n) => { D.mode = mode; D.modeVals = step ? { rowStep: step } : {}; return designToJob(D, { nozzle: n }).params.rowHeight; };
   assert.equal(row('lace', 0, 0.4), undefined, 'fein: Wert des Kerns');
-  assert.equal(row('lace', 1.67, 0.4), 1.5);
+  assert.equal(row('lace', 1.67, 0.4), undefined, '0.4 gesperrt: fein');
+  D.mode = 'lace'; D.modeVals = { rowStep: 1.67, rowUnlock: true };
+  assert.equal(designToJob(D, { nozzle: 0.4 }).params.rowHeight, 1.5, '0.4 freigeschaltet');
   assert.equal(row('lace', 1.67, 0.8), 1.67, 'Lace 0.8 haelt bis 1.8');
   assert.equal(row('lace', 1.67, 2.4), undefined, 'grosse Duese: nur der Kern');
   for (const n of [0.4, 0.8, 2.4]) {
-    D.mode = 'lace'; D.modeVals = { rowStep: 1.67 };
+    D.mode = 'lace'; D.modeVals = { rowStep: 1.67, rowUnlock: true };
     const j = designToJob(D, { nozzle: n });
     getModel(j.model).build(j.params, ctxOf(n));
   }
@@ -333,7 +335,8 @@ test('Wave 0.8: immer einfach, Anlauf aus dem Ring, Boden als Spirale', async ()
   const profile = loadProfile(findProfilesDir(), 'A1');
   const D = freshDesign(); D.mode = 'lace'; D.modeVals.passes = 3;
   assert.equal(designToJob(D, { nozzle: 0.8, material: 'PLA' }).params.passes, 1);
-  assert.equal(designToJob(D, { nozzle: 0.4, material: 'PLA' }).params.passes, 3);
+  assert.equal(designToJob(D, { nozzle: 0.4, material: 'PLA' }).params.passes, 1);
+  assert.equal(designToJob(D, { nozzle: 0.6, material: 'PLA' }).params.passes, 3);
   for (const floor of ['solid', 'lamp']) {
     D.floor = floor;
     const job = designToJob(D, { nozzle: 0.8, material: 'PLA' });
@@ -460,5 +463,20 @@ test('Erstellen: Zufallsformen bleiben in der Vorschau unter der Ueberhanggrenze
     const D = randomDesign(s * 7919 + 3);
     const j = designToJob(D, { nozzle: 0.4, material: 'PLA' });
     assert.deepEqual(getModel(j.model).build(j.params, ctxOf(0.4)).warnings, [], `Wurf ${s * 7919 + 3}`);
+  }
+});
+test('Wave 0.4 einfach, Reihe mittel und hoch erst nach Freischalten, gespeicherte Formen', () => {
+  assert.deepEqual([0.2, 0.4, 0.6, 0.8, 2.4].map(wavePassesFree), [false, false, true, false, false]);
+  for (const rowStep of [1, 1.33, 1.67]) for (const passes of [1, 2, 3]) {
+    const D = unpackDesign(packDesign({ ...freshDesign(), mode: 'lace', modeVals: { rowStep, passes } }));
+    assert.equal(waveRowLocked(D, 0.4), true);
+    assert.equal(waveRowLocked(D, 0.8), false);
+    const j4 = designToJob(D, { nozzle: 0.4, material: 'PETG' }).params;
+    assert.deepEqual([j4.rowHeight, j4.passes], [undefined, 1]);
+    assert.equal(designToJob(D, { nozzle: 0.6, material: 'PETG' }).params.passes, passes);
+    assert.equal(designToJob(D, { nozzle: 0.8, material: 'PLA' }).params.rowHeight, rowStep > 1 ? rowStep : undefined);
+    const U = unpackDesign(packDesign({ ...D, modeVals: { ...D.modeVals, rowUnlock: true } }));
+    assert.equal(waveRowLocked(U, 0.4), false);
+    assert.equal(designToJob(U, { nozzle: 0.4, material: 'PETG' }).params.rowHeight, rowStep > 1 ? +(0.9 * rowStep).toFixed(2) : undefined);
   }
 });

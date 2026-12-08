@@ -4,7 +4,7 @@ import { BodyView, Handles, rayPlane, silhouetteU, renderThumb } from './preview
 import {
   MODE_CARDS, cardOf, MODE_STEPS, VORTEX_MOTION_LABEL, STRAND_MODES, PATTERN_LABEL, SEEDED, WAVY, PROFILE_PRESETS,
   profileFromPreset, maxRadius, designShape, designToJob, spiralParams, History, packDesign, unpackDesign, swellAutoAmp,
-  TEMPLATES, randomDesign, NEW_ID, blankDesign, BLANK_NAME, STRAND_SHAPE_LIMIT, modeAllowed, modeFor, patternDepthMax, patternDepthFor, waveRow, wavePasses, wavePassesFree,
+  TEMPLATES, randomDesign, NEW_ID, blankDesign, BLANK_NAME, STRAND_SHAPE_LIMIT, modeAllowed, modeFor, patternDepthMax, patternDepthFor, waveRow, waveRowLocked, wavePasses, wavePassesFree,
   SOCKETS, WALL_FOOT, holeFits, holeFor, growFloorForHole, footFor, scaleProfile, pointAngle, pointLength, setAngle, ANGLE_MAX, lampParams
 } from './design.js';
 import { lampFit, FOOT_RANGE } from './src/lamp-parts.js';
@@ -1012,6 +1012,28 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       const hit = list.find(([v]) => Math.abs(v - cur) < 1e-6);
       return labeled(tr(label), chips(list.map(([v, nm]) => [String(v), tr(nm)]), hit ? String(hit[0]) : String(def), v => { D.modeVals[k] = +v; changed(true); drawOpts(); }, 'chips seg'));
     };
+    function lockedRow(mode) {
+      const [, label, list] = MODE_STEPS[mode].find(x => x[0] === 'rowStep');
+      const box = el('div', {});
+      const row = el('div', { class: 'chips seg', role: 'group' });
+      const ask = el('div', {});
+      for (const [v, nm] of list) {
+        const free = v < 1.001;
+        const b = el('button', { type: 'button', 'aria-pressed': String(free), text: free ? tr(nm) : `🔒 ${tr(nm)}`, title: free ? undefined : tr('Gesperrt, experimentell') });
+        b.addEventListener('click', () => {
+          ask.innerHTML = '';
+          if (free) { if (D.modeVals.rowStep > 1.001) { D.modeVals.rowStep = 1; changed(true); drawOpts(); } return; }
+          const yes = el('button', { type: 'button', class: 'ghost', text: tr('Verstanden, freischalten') });
+          yes.addEventListener('click', () => { D.modeVals.rowUnlock = true; D.modeVals.rowStep = v; changed(true); drawOpts(); });
+          ask.append(hint(tr('Reihe mittel und hoch sind mit der 0.4 Düse experimentell und am Drucker kaum getestet. Fein ist getestet und druckt sauber.')), yes);
+        });
+        row.append(b);
+      }
+      box.append(labeled(tr(label), row));
+      if (D.modeVals.rowStep > 1.001) box.append(hint(tr('Diese Form hat Reihe {name} gespeichert. Mit der 0.4 Düse ist das gesperrt, gedruckt wird fein, bis du es freischaltest.', { name: tr((list.find(([v]) => Math.abs(v - D.modeVals.rowStep) < 1e-6) || list[2])[1]) })));
+      box.append(ask);
+      return box;
+    }
     function drawOpts() {
       opts.innerHTML = '';
       const mode = modeFor(D.mode, n);
@@ -1030,7 +1052,8 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
         opts.append(mrow, stepChips('vortexRadius'));
       }
       if (STRAND_MODES.has(mode)) {
-        if (n <= 0.85) opts.append(stepChips('rowStep', mode));
+        if (n <= 0.85) opts.append(waveRowLocked(D, n) ? lockedRow(mode) : stepChips('rowStep', mode));
+        if (n <= 0.45 && !waveRowLocked(D, n) && D.modeVals.rowStep > 1.001) opts.append(hint(tr('Reihe mittel und hoch sind mit der 0.4 Düse experimentell und am Drucker kaum getestet. Fein ist getestet und druckt sauber.')));
         if (wavePassesFree(n)) opts.append(stepChips('passes', mode));
       }
       if (D.mode !== mode && D.mode !== 'mesh') opts.append(hint(tr('{name} gibt es nur mit der 0.4 Düse.', { name: MODE_INFO[D.mode][0] })));
