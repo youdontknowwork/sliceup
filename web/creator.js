@@ -273,6 +273,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
         const fine = FINE_PATTERNS.has(D.pattern) ? 20 : 12;
         cols = clamp(Math.round(D.patternCount * fine), cols, 720);
         per = FINE_PATTERNS.has(D.pattern) ? 0.3 : 0.4;
+        if (!liveMode) cols = clamp(Math.round(TAU * maxRadius(D) / 0.6), cols, 600);
       }
       if (mode === 'vortex') cols = Math.max(cols, 384);
     }
