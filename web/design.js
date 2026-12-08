@@ -1,4 +1,4 @@
-import { baseShape, profileFunction, PATTERN_NAMES, TAN_MIN, TAN_MAX } from './src/surface.js';
+import { baseShape, profileFunction, outlineFunction, PATTERN_NAMES, TAN_MIN, TAN_MAX } from './src/surface.js';
 import { swellMaxAmp } from './src/models/spiral-vase.js';
 import { tk } from './i18n.js';
 
@@ -374,70 +374,204 @@ function rng(seed) {
 const pick = (r, list) => list[Math.floor(r() * list.length)];
 const weighted = (r, list) => { const tot = list.reduce((a, [, w]) => a + w, 0); let x = r() * tot; for (const [v, w] of list) { if ((x -= w) <= 0) return v; } return list[0][0]; };
 
-const COLORS = ['#f2c4c8', '#b9d7ea', '#c8e3c4', '#f5e2b0', '#d8c7ea', '#f6cfb6', '#bfe0da', '#c47a53', '#a47c5b', '#8a9a5b', '#d6c1a1', '#7a5a46', '#b5654a', '#9c8f7d'];
-const CALM_PATTERNS = ['sine', 'ripples', 'hwaves', 'vwaves', 'grooves', 'pleats', 'hammered', 'bumps', 'rings', 'guilloche', 'diamonds', 'bubbles', 'voronoi', 'hexagon', 'scales', 'puffy', 'knit', 'weave', 'bark', 'triangle', 'sunflower', 'pyramids'];
+const COLORS = ['#c9541e', '#e07a1f', '#f26a2e', '#d9a520', '#e3b23c', '#8a8f3c', '#5f6b2d', '#6b4226', '#8c5a3c', '#f0e2c4', '#e9d5a7', '#d2402a', '#b3261e', '#1f6f78', '#2a8c8c', '#7a3b6e', '#f4f1ea', '#e8e6e1', '#b8bcc2', '#8f969e', '#bcd8ea', '#9cc3dd'];
+const SLOPE = Math.tan(33 * RAD), LEAN = 1.08, FOOT_SHARE = 0.46, FOOT_MIN = 18, NECK_MIN = 12, NECK_SHARE = 0.24, R_MAX = 62;
+const between = (r, a, b) => a + r() * (b - a);
+const whole = (r, a, b) => a + Math.floor(r() * (b - a + 1));
 
-function randomProfile(r, H, R) {
-  const bellies = weighted(r, [[1, 2], [2, 3], [3, 2]]);
-  const flare = r() < 0.4;
-  const knots = 2 * bellies + (flare ? 0 : 1);
-  const vals = [], zs = [];
-  for (let i = 0; i < knots; i++) {
-    const belly = i % 2 === 1 || (flare && i === knots - 1);
-    vals.push(i === 0 ? 0.55 + r() * 0.2 : belly ? 0.78 + r() * 0.22 : 0.42 + r() * 0.3);
-    zs.push(i === 0 ? 0 : i === knots - 1 ? 1 : (i + (r() - 0.5) * 0.5) / (knots - 1));
-  }
-  const top = Math.max(...vals);
-  const rel = vals.map(v => v / top);
-  const ts = [];
-  for (let k = 0; k < knots; k++) { if (k) ts.push((zs[k - 1] + zs[k]) / 2); ts.push(zs[k]); }
-  const n = ts.length;
-  const at = t => {
-    let k = 0;
-    while (k < knots - 2 && t > zs[k + 1]) k++;
-    const u = (t - zs[k]) / Math.max(1e-6, zs[k + 1] - zs[k]);
-    const w = (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, u)))) / 2;
-    return rel[k] + (rel[k + 1] - rel[k]) * w;
-  };
-  const mid = rel.reduce((a, b) => a + b, 0) / rel.length;
-  const maxStep = Math.tan(30 * Math.PI / 180);
-  let amp = 1, pts;
-  for (let tries = 0; tries < 40; tries++) {
-    pts = [];
-    for (let i = 0; i < n; i++) {
-      const t = ts[i], z = +(t * H).toFixed(1);
-      pts.push([+Math.max(18, R * (mid + (at(t) - mid) * amp)).toFixed(1), z]);
+const FAMILIES = {
+  pearls(r) {
+    const n = weighted(r, [[2, 3], [3, 4], [4, 2]]), q = between(r, n === 2 ? 0.6 : 0.75, 1), k0 = n === 2 ? whole(r, 5, 7) : n === 3 ? whole(r, 4, 6) : whole(r, 4, 5);
+    const flat = r() < 0.5, open = r() < 0.3, keys = [[0, 1]];
+    for (let j = 0; j < n; j++) {
+      const k = Math.max(3, Math.round(k0 * q ** j)), h = flat && k >= 5 ? 1 : 0;
+      if (h) keys.push([1, 1]);
+      if (open && j === n - 1) { keys.push([Math.ceil((k - 2 * h) / 2), 0.1]); break; }
+      keys.push([k - 2 * h, -1]);
+      if (h) keys.push([1, -1]);
+      if (j < n - 1) keys.push([1, 1]);
     }
-    let worst = 0;
-    for (let i = 1; i < n; i++) worst = Math.max(worst, Math.abs(pts[i][0] - pts[i - 1][0]) / (pts[i][1] - pts[i - 1][1]));
-    if (worst <= maxStep) break;
-    amp *= 0.92;
+    return { keys, step: [9, 13], R: [38, 56] };
+  },
+  discs(r) {
+    const n = whole(r, 2, 5), h = n >= 4 ? 1 : whole(r, 1, 2), w = whole(r, 1, 2), a = between(r, 0.8, 1), keys = [[0, a]];
+    for (let j = 0; j < n; j++) {
+      keys.push([h, a], [w, -a], [h, -a]);
+      if (j < n - 1) keys.push([1, a]);
+    }
+    return { keys, step: [6.5, 10], R: [40, 60] };
+  },
+  mushroom(r) {
+    const keys = [[0, -0.9], [whole(r, 1, 2), 0], [whole(r, 2, 3), between(r, -0.08, 0.05)], [1, 1], [whole(r, 1, 3), 1], [whole(r, 3, 5), -1]];
+    if (r() < 0.4) keys.push([1, -1]);
+    return { keys, step: [9, 13], R: [50, 62] };
+  },
+  tulip(r) {
+    const keys = [[0, -1], [2, -0.1], [whole(r, 2, 3), 0.05], [2, 0.95], [whole(r, 1, 3), 0.95], [whole(r, 2, 3), pick(r, [0.5, 0.15, -0.35, -0.9])]];
+    return { keys, step: [9, 13], R: [44, 62] };
+  },
+  lava(r) {
+    const a = between(r, 0.35, 0.6), b = between(r, 0.8, 1), t = between(r, 0.3, 0.5);
+    return { keys: [[0, -a], [whole(r, 2, 4), -a], [1, b], [whole(r, 1, 2), b], [whole(r, 2, 3), -t], [whole(r, 4, 6), -t]], step: [10, 14], R: [36, 52] };
+  },
+  rocket(r) {
+    const keys = [[0, -1], [whole(r, 1, 2), 0.12], [whole(r, 2, 3), 0.1], [whole(r, 2, 4), -0.1], [whole(r, 2, 3), -1], [whole(r, 1, 3), -1]];
+    return { keys, step: [11, 15], R: [36, 50], fins: true };
+  },
+  saucer(r) {
+    const keys = [[0, between(r, 0.5, 1)], [1, 1], [whole(r, 1, 3), 1], [whole(r, 2, 3), -1], [whole(r, 1, 3), -1]];
+    if (r() < 0.5) keys.push([1, 0], [whole(r, 1, 2), 0], [2, -1]);
+    return { keys, step: [7, 10], R: [48, 62] };
+  },
+  onion(r) {
+    if (r() < 0.3) return { keys: [[0, 1], [whole(r, 4, 6), -1], [1, 0.8], [3, -0.8], [2, between(r, 0.2, 0.6)]], step: [10, 14], R: [42, 58] };
+    const keys = [[0, between(r, 0.7, 1)]];
+    if (r() < 0.5) keys.push([1, 1]);
+    const lip = between(r, 0.2, 0.7);
+    keys.push([whole(r, 4, 6), -1], [whole(r, 1, 2), -1], [whole(r, 2, 3), lip]);
+    if (r() < 0.5) keys.push([whole(r, 1, 2), lip]);
+    return { keys, step: [10, 14], R: [42, 60] };
+  },
+  hourglass(r) {
+    if (r() < 0.35) return { keys: [[0, -1], [whole(r, 4, 7), 0], [whole(r, 4, 7), 1]], step: [9, 13], R: [40, 60] };
+    const a = between(r, 0.6, 1), b = between(r, 0.6, 1);
+    return { keys: [[0, -a], [whole(r, 3, 6), -a], [whole(r, 1, 2), b], [whole(r, 3, 6), b]], step: [9, 13], R: [40, 60] };
+  },
+  capsule(r) {
+    const keys = [[0, 1], [whole(r, 2, 4), 0]], mid = whole(r, 0, 6);
+    if (mid) keys.push([mid, 0]);
+    keys.push([whole(r, 2, 4), -1]);
+    return { keys, step: [10, 14], R: [36, 58] };
+  },
+  telescope(r) {
+    const n = whole(r, 3, 5), dir = r() < 0.65 ? -1 : 1, hold = whole(r, 1, n >= 5 ? 2 : 3), deep = r() < 0.4, keys = [[0, 0]];
+    for (let j = 0; j < n; j++) {
+      keys.push([hold, 0], [1, dir]);
+      if (deep) keys.push([1, dir]);
+      keys.push([1, 0]);
+    }
+    keys.push([hold, 0]);
+    return { keys, step: [7, 10], R: [42, 60] };
+  },
+  louvre(r) {
+    const n = whole(r, 3, 5), dir = r() < 0.5 ? 1 : -1, hold = whole(r, 2, 3), out = between(r, 0.25, 0.5) * dir, keys = [[0, out]];
+    for (let j = 0; j < n; j++) {
+      keys.push([hold, out], [1, -dir]);
+      if (j < n - 1) keys.push([1, out]);
+    }
+    return { keys, step: [7, 10], R: [42, 60] };
   }
-  return pts;
+};
+const FAMILY_WEIGHTS = [['pearls', 12], ['discs', 9], ['mushroom', 10], ['tulip', 8], ['lava', 8], ['rocket', 8], ['saucer', 8], ['onion', 9], ['hourglass', 8], ['capsule', 8], ['telescope', 7], ['louvre', 7]];
+
+function slopeKnots(keys) {
+  const s = [];
+  for (let i = 1; i < keys.length; i++) {
+    const [n, v] = keys[i], v0 = keys[i - 1][1];
+    for (let j = 0; j < n; j++) s.push(v0 + (v - v0) * j / n);
+  }
+  s.push(keys[keys.length - 1][1]);
+  return s;
+}
+
+function knotProfile(s, H, R) {
+  const K = s.length - 1;
+  let amp = 1;
+  for (let tries = 0; tries < 200; tries++) {
+    const dz = H / K;
+    const ang = s.map(v => +(Math.atan(v * amp * SLOPE) / RAD).toFixed(1) || 0);
+    const d = [0], turn = [];
+    for (let i = 1; i <= K; i++) {
+      const a = Math.tan(ang[i - 1] * RAD), b = Math.tan(ang[i] * RAD);
+      d.push(d[i - 1] + dz * (a + b) / 2);
+      if (a * b < 0) turn.push(d[i - 1] + dz * a * a / (a - b) / 2);
+    }
+    const top = Math.max(...d, ...turn), low = Math.min(...d, ...turn);
+    const need = Math.max((top - d[0]) / (1 - FOOT_SHARE), FOOT_MIN + top - d[0], NECK_MIN + top - low, (top - low) / (1 - NECK_SHARE));
+    if (need <= R) return d.map((v, i) => { const p = [+(R - top + v).toFixed(2), i === K ? H : +(i * dz).toFixed(2), ang[i]]; if (i === 0 || i === K) p.push(2); return p; });
+    if (need <= R_MAX) R = Math.min(R_MAX, Math.ceil(need));
+    else if (H > 70) H = Math.max(70, Math.round(H * 0.95));
+    else amp *= 0.94;
+  }
+  return [[R, 0], [R, H]];
+}
+
+const OUTLINES = {
+  round: () => ({}),
+  squircle: r => ({ outline: 'polygon', sides: 4, rounding: +between(r, 0.5, 0.85).toFixed(2) }),
+  trigon: r => ({ outline: 'polygon', sides: 3, rounding: +between(r, 0.6, 0.85).toFixed(2) }),
+  facets: r => ({ outline: 'polygon', sides: pick(r, [5, 6, 6, 8]), rounding: +between(r, 0.1, 0.35).toFixed(2) }),
+  lobes: r => ({ outline: 'flower', petals: whole(r, 3, 5), petalDepth: +between(r, 0.12, 0.26).toFixed(2), petalRound: +between(r, 0.1, 0.42).toFixed(2) }),
+  waves: r => ({ outline: 'flower', petals: whole(r, 5, 8), petalDepth: +between(r, 0.06, 0.12).toFixed(2), petalRound: +between(r, 0.55, 0.7).toFixed(2) }),
+  star: r => ({ outline: 'star', petals: whole(r, 4, 6), petalDepth: +between(r, 0.12, 0.22).toFixed(2), rounding: +between(r, 0.5, 0.9).toFixed(2) }),
+  fins: r => ({ outline: 'star', petals: whole(r, 3, 4), petalDepth: +between(r, 0.2, 0.3).toFixed(2), rounding: +between(r, 0.3, 0.6).toFixed(2), outlineTop: 0 })
+};
+const OUTLINE_WEIGHTS = [['round', 28], ['squircle', 18], ['lobes', 20], ['trigon', 6], ['facets', 8], ['waves', 8], ['star', 6]];
+
+const RETRO_PATTERNS = {
+  sine: r => ({ patternCount: whole(r, 8, 16), patternDepth: between(r, 1.2, 2.5) }),
+  pleats: r => ({ patternCount: whole(r, 8, 18), patternDepth: between(r, 1, 2.2) }),
+  grooves: r => ({ patternCount: whole(r, 6, 14), patternDepth: between(r, 1, 2), patternWave: between(r, 0.2, 0.6) }),
+  ripples: (r, c) => { const P = between(r, 10, 22); return { patternCount: Math.round(c / P), patternDepth: Math.min(between(r, 1.2, 2.4), 0.07 * P) }; },
+  hwaves: (r, c) => { const n = whole(r, 4, 8), P = between(r, 12, 20); return { patternCount: n, patternCell: P * n / c, patternDepth: Math.min(between(r, 1.2, 2.2), 0.07 * P), patternWave: between(r, 0.15, 0.4) }; },
+  vwaves: (r, c) => { const n = whole(r, 8, 14); return { patternCount: n, patternCell: between(r, 40, 80) * n / c, patternDepth: between(r, 1.2, 2.2), patternWave: between(r, 0.2, 0.45) }; },
+  rings: r => ({ patternCount: whole(r, 4, 7), patternDepth: between(r, 1.2, 2) }),
+  bubbles: r => ({ patternCount: whole(r, 5, 9), patternDepth: between(r, 1.2, 2.2) }),
+  hexagon: r => ({ patternCount: whole(r, 6, 10), patternDepth: between(r, 1, 1.8) }),
+  diamonds: r => ({ patternCount: whole(r, 5, 9), patternDepth: between(r, 1, 1.8), patternCell: between(r, 1, 2) }),
+  puffy: r => ({ patternCount: whole(r, 4, 8), patternDepth: between(r, 1.2, 2), patternCell: between(r, 1, 1.6) }),
+  pyramids: r => ({ patternCount: whole(r, 6, 10), patternDepth: between(r, 1, 1.6) }),
+  guilloche: r => ({ patternCount: whole(r, 5, 9), patternDepth: between(r, 1, 1.6) }),
+  scales: r => ({ patternCount: whole(r, 6, 10), patternDepth: between(r, 1, 1.5) }),
+  triangle: r => ({ patternCount: whole(r, 5, 8), patternDepth: between(r, 1, 1.6) }),
+  sunflower: r => ({ patternCount: whole(r, 6, 10), patternDepth: between(r, 1.2, 2) })
+};
+const PATTERN_WEIGHTS = [['sine', 10], ['pleats', 7], ['grooves', 7], ['ripples', 12], ['hwaves', 8], ['vwaves', 9], ['rings', 9], ['bubbles', 9], ['hexagon', 6], ['diamonds', 6], ['puffy', 6], ['pyramids', 3], ['guilloche', 4], ['scales', 3], ['triangle', 3], ['sunflower', 4]];
+const PATTERN_SHARE = { round: 0.62, squircle: 0.45, facets: 0.3, trigon: 0.3, waves: 0.15, lobes: 0.2, star: 0.12, fins: 0.1 };
+
+function outlineSwing(D) {
+  const f = outlineFunction(D.outline, { sides: D.sides, rounding: D.rounding, petals: D.petals, petalDepth: D.petalDepth, petalRound: D.petalRound, aspect: D.aspect });
+  const M = 720, step = 2 * Math.PI / M;
+  let turn = 0, dent = 0, prev = f(0);
+  for (let k = 1; k <= M; k++) {
+    const v = f(k * step);
+    turn = Math.max(turn, Math.abs(v - prev) / step);
+    dent = Math.max(dent, 1 - v);
+    prev = v;
+  }
+  return { turn, dent };
 }
 
 export function randomDesign(seed = Date.now()) {
   const r = rng(seed);
-  const H = Math.round(70 + r() * 130), R = Math.round(30 + r() * 32);
-  const pts = randomProfile(r, H, R);
-  const D = { ...freshDesign(), name: tk('Zufall'), height: pts[pts.length - 1][1], profile: pts, color: pick(r, COLORS), seed: 1 + Math.floor(r() * 99) };
-  D.outline = weighted(r, [['flower', 4], ['star', 2], ['polygon', 2], ['round', 1]]);
-  if (D.outline === 'polygon') { D.sides = 3 + Math.floor(r() * 7); D.rounding = +(0.15 + r() * 0.6).toFixed(2); }
-  if (D.outline === 'flower') { D.petals = 4 + Math.floor(r() * 9); D.petalDepth = +(0.08 + r() * 0.16).toFixed(2); D.petalRound = +(r()).toFixed(2); }
-  if (D.outline === 'star') { D.petals = 5 + Math.floor(r() * 5); D.petalDepth = +(0.1 + r() * 0.14).toFixed(2); D.rounding = +(0.25 + r() * 0.5).toFixed(2); }
-  if (D.outline !== 'round') {
-    const twistMax = Math.min(180, 0.45 * H / maxRadius(D) * 180 / Math.PI);
-    if (r() < 0.75) D.twist = Math.trunc((r() * 2 - 1) * twistMax / 5) * 5;
-    if (r() < 0.25) D.outlineBottom = +(r() * 0.4).toFixed(2);
-    else if (r() < 0.2) D.outlineTop = +(r() * 0.4).toFixed(2);
+  const family = weighted(r, FAMILY_WEIGHTS);
+  const plan = FAMILIES[family](r);
+  const s = slopeKnots(plan.keys);
+  const H = Math.round(Math.max(70, Math.min(200, (s.length - 1) * between(r, plan.step[0], plan.step[1]))));
+  const pts = knotProfile(s, H, Math.round(between(r, plan.R[0], plan.R[1])));
+  const D = { ...freshDesign(), name: tk('Zufall'), height: pts[pts.length - 1][1], profile: pts, color: pick(r, COLORS), seed: 1 + Math.floor(r() * 99), mode: 'smooth' };
+  const look = plan.fins && r() < 0.6 ? 'fins' : weighted(r, OUTLINE_WEIGHTS);
+  Object.assign(D, OUTLINES[look](r));
+  if ((look === 'round' || look === 'squircle') && r() < 0.22) D.aspect = +between(r, 0.62, 0.85).toFixed(2);
+  const shaped = D.outline !== 'round' || D.aspect !== 1;
+  if (D.outline !== 'round' && look !== 'fins' && r() < 0.25) D[r() < 0.6 ? 'outlineBottom' : 'outlineTop'] = +between(r, 0, 0.3).toFixed(2);
+  if (shaped) {
+    const R = maxRadius(D), { turn, dent } = outlineSwing(D);
+    const steep = Math.max(...pts.map(p => Math.abs(Math.tan((p[2] || 0) * RAD))));
+    const room = LEAN - steep - R * dent * Math.abs(D.outlineTop - D.outlineBottom) / D.height;
+    const twistMax = Math.min(180, 0.45 * D.height / R / RAD, Math.max(0, room) * D.height / (R * Math.max(turn, 1e-3)) / RAD);
+    if (r() < (look === 'fins' ? 0.3 : 0.5)) D.twist = Math.trunc((r() < 0.5 ? -1 : 1) * between(r, 0.55, 1) * twistMax / 5) * 5 || 0;
   }
-  if (r() < 0.15) D.aspect = +(0.65 + r() * 0.25).toFixed(2);
-  D.mode = 'smooth';
-  if (r() < 0.25) {
-    D.pattern = pick(r, CALM_PATTERNS);
-    D.patternCount = Math.round(8 + r() * 22);
-    D.patternDepth = +(0.3 + r() * 0.5).toFixed(1);
-    if (WAVY.has(D.pattern)) D.patternWave = +(0.1 + r() * 0.3).toFixed(2);
+  if (r() < PATTERN_SHARE[look]) {
+    D.pattern = weighted(r, PATTERN_WEIGHTS);
+    const set = RETRO_PATTERNS[D.pattern](r, 2 * Math.PI * maxRadius(D));
+    D.patternCount = Math.max(3, Math.min(64, Math.round(set.patternCount)));
+    if (set.patternCell != null) D.patternCell = +Math.max(0.25, Math.min(4, set.patternCell)).toFixed(2);
+    if (set.patternWave != null) D.patternWave = +set.patternWave.toFixed(2);
+    D.patternDepth = +Math.min(set.patternDepth, patternDepthMax(D.pattern, 0.4, D)).toFixed(1);
+    const band = r();
+    if (band < 0.14) { D.patternBottom = Math.round(D.height * between(r, 0.3, 0.55)); D.patternFadeIn = 8; }
+    else if (band < 0.28) { D.patternTop = Math.round(D.height * between(r, 0.3, 0.55)); D.patternFadeOut = 8; }
   }
   return D;
 }
