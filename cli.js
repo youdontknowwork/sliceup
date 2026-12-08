@@ -10,7 +10,7 @@ import { encodePNG, renderPathView } from './src/png.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-const HELP = `sliceup ${VERSION}: Bahngenerator fuer non planaren Druck (Bambu A1 und A1 mini)
+const HELP = `sliceup ${VERSION}: Bahngenerator fuer non planaren Druck (Bambu Lab Drucker, RatRig V-Core 4 500 und eigene Drucker per Import)
 
 Aufruf:
   node cli.js <modell> [Optionen]
@@ -22,7 +22,7 @@ Eigener Drucker: node cli.js drucker-import --gcode teil.gcode [--name "Name"] [
   schreibt ein Druckerprofil; dann --printer profil.json
 
 Optionen:
-  --printer <A1|A1MINI|BAMBU_A2L|BAMBU_X2D|BAMBU_X2DR|RATRIG_VC4_500>
+  --printer <A1|A1MINI|BAMBU_A2L|BAMBU_X2D|BAMBU_X2DR|P1S|BAMBU_P2S|BAMBU_X1C|H2S|BAMBU_H2D|BAMBU_H2C|RATRIG_VC4_500>
                             Drucker (auch "a1mini", "A1M", "a1-mini"), Standard A1;
                             X2D linke Duese: BAMBU_X2D (x2d), rechte: BAMBU_X2DR (x2dr);
                             RatRig V-Core 4 500 mit 2.4 Duese (Klipper): ratrig
@@ -130,8 +130,10 @@ export function loadProfile(dir, key) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+const safeName = s => String(s || '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^[_-]+|[_-]+$/g, '').slice(0, 60) || 'drucker';
+
 export function defaultOutName(model, printer, nozzle, material) {
-  return `${model.replace(/-/g, '_')}_${printer.toLowerCase()}_${Number(nozzle).toFixed(1)}_${material.toLowerCase()}.gcode`;
+  return `${safeName(model.replace(/-/g, '_'))}_${safeName(printer).toLowerCase()}_${Number(nozzle).toFixed(1)}_${safeName(material).toLowerCase()}.gcode`;
 }
 
 async function runImport(f, log, err) {
@@ -140,7 +142,7 @@ async function runImport(f, log, err) {
   try {
     r = await importPrinterFile(readFileSync(resolve(f.gcode)), { name: f.name || null });
   } catch (e) { err(`Fehler: ${e.message}`); return 2; }
-  const out = resolve(f.out || join(HERE, 'out', `${r.profile.schluessel}.json`));
+  const out = resolve(f.out || join(HERE, 'out', `${safeName(r.profile.schluessel)}.json`));
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(r.profile, null, 1) + '\n');
   const x = r.found;

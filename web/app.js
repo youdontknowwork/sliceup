@@ -13,6 +13,7 @@ import { spiralParams, STRAND_MODES, modeFor, floorParams, lampParams, materialA
 import { startGlass } from './glass.js';
 import { startMotion } from './motion.js';
 import { tr, tk, tMsg, getLang, setLang, onLang } from './i18n.js';
+import { createAbout } from './about.js';
 import { createReport } from './report.js';
 import WISSEN from '../wissen/SKILL.md';
 
@@ -202,6 +203,8 @@ function printNotes(s) {
   if (s.material === 'ASA') out.push(tr('ASA: Tür und Deckel schliessen und die Kammer vorheizen lassen, sie wird etwa 50 Grad warm. Bisher nur mit Wave und Düse 0.8 gedruckt.'));
   if (wave && (s.printer === 'BAMBU_X2D' || s.printer === 'BAMBU_X2DR') && s.material === 'PLA' && s.bbox && Math.max(s.bbox.maxX - s.bbox.minX, s.bbox.maxY - s.bbox.minY) > 200) out.push(tr('Am X2D kommt die Seitenluft hinten schwächer an. Sehr breite Wave Formen zuerst klein testen.'));
   if (wave) out.push(tr('Wave am Drucker auf 100 % lassen. Schneller wird die Wand flach.'));
+  if (pr && /^RATRIG/.test(pr.key)) out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Für die 2.4 Düse im Abschnitt [extruder] max_extrude_cross_section: 50 setzen.'));
+  if (pr && !/^RATRIG/.test(pr.key) && state.detection === false) out.push(tr('Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.'));
   return out;
 }
 
@@ -612,6 +615,8 @@ function init() {
   $('lang').addEventListener('click', () => setLang(getLang() === 'de' ? 'en' : 'de'));
   $('theme').addEventListener('click', toggleTheme);
   const report = createReport({ button: $('report'), getSettings: reportSettings, knowledge: WISSEN, saveSkill: () => offerFile('sliceup_skill.zip', writeZip([{ name: 'sliceup/SKILL.md', data: new TextEncoder().encode(WISSEN), store: true }]), 'application/zip') });
+  const about = createAbout({ button: $('about') });
+  window.addEventListener('sliceup-about', () => about.open());
   onLang(report.retext);
   onLang(applyLang);
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch { }

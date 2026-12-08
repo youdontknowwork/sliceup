@@ -8,6 +8,26 @@ const EN = {
   'Kopieren ging nicht.': 'Copying failed.',
   'Fotos an die Mail anhängen, sie gehen nicht automatisch mit.': 'Attach the photos to the email, they are not added automatically.',
   'Entfernen': 'Remove',
+  'Über, Datenschutz und Kontakt': 'About, privacy and contact',
+  'Datenschutz': 'Privacy',
+  'Über sliceup': 'About sliceup',
+  'sliceup ist ein freies Werkzeug für non planaren 3D Druck. Der Quelltext steht unter der AGPL 3.0 auf GitHub.': 'sliceup is a free tool for non planar 3D printing. The source code is on GitHub under the AGPL 3.0.',
+  'Betreiber und Kontakt': 'Operator and contact',
+  'Was auf deinem Gerät bleibt': 'What stays on your device',
+  'Formen, G-Code und Vorschau werden in deinem Browser gerechnet. Nichts davon wird hochgeladen. Im lokalen Speicher des Browsers (localStorage) merkt sich die Seite Thema, Sprache, Drucker, Düse, Material und deine Formen. Du kannst das jederzeit in den Browsereinstellungen löschen. Es gibt kein Konto und keine Cookies.': "Shapes, G-code and the preview are computed in your browser. None of it is uploaded. The page uses the browser's local storage (localStorage) to remember theme, language, printer, nozzle, material and your shapes. You can delete this at any time in your browser settings. There is no account and there are no cookies.",
+  'Wenn du einen Druck meldest': 'When you report a print',
+  'Mit «Senden» gehen deine Beschreibung, bis zu drei Fotos, die Form mit ihren Einstellungen und, falls angegeben, deine E-Mail Adresse per E-Mail an den Betreiber. Fotos werden vorher im Browser verkleinert, Standortdaten fallen dabei weg. Die Mail wird über Cloudflare Email Service zugestellt und bleibt im Postfach, bis die Meldung erledigt ist, höchstens 12 Monate. Deine Adresse wird nur für eine Antwort verwendet und nie weitergegeben. Um Missbrauch zu bremsen, zählt Cloudflare kurz die Anfragen pro IP Adresse.': '"Send" emails your description, up to three photos, the shape with its settings and, if given, your email address to the operator. Photos are shrunk in your browser first, which removes location data. The email is delivered through Cloudflare Email Service and stays in the inbox until the report is done, at most 12 months. Your address is only used to reply and is never passed on. To slow down abuse, Cloudflare briefly counts requests per IP address.',
+  'Hosting und Statistik': 'Hosting and statistics',
+  'Die Seite läuft bei Cloudflare. Cloudflare verarbeitet dabei technisch nötige Daten wie IP Adresse und Browserkennung. Cloudflare Web Analytics zählt Besuche ohne Cookies und ohne Personenprofil.': 'The page runs on Cloudflare. Cloudflare processes technically necessary data such as IP address and browser identification. Cloudflare Web Analytics counts visits without cookies and without a personal profile.',
+  'Links zu anderen Diensten': 'Links to other services',
+  'Ko-fi (Spenden) und GitHub (Quelltext) öffnen sich erst, wenn du darauf klickst. Dort gelten deren Datenschutzregeln.': 'Ko-fi (donations) and GitHub (source code) only open when you click them. Their privacy rules apply there.',
+  'Deine Rechte': 'Your rights',
+  'Du kannst Auskunft über deine Daten verlangen und eine Meldung löschen lassen. Schreib dafür an prints@sliceup.xyz.': 'You can ask what data we hold about you and have a report deleted. Write to prints@sliceup.xyz.',
+  'Offline Version': 'Offline version',
+  'Die ganze Seite als einzelne Datei, die ohne Internet läuft:': 'The whole page as a single file that works without internet:',
+  'Ein Foto konnte nicht gelesen werden. Bitte als JPEG oder PNG hinzufügen.': 'A photo could not be read. Please add it as JPEG or PNG.',
+  'Was ist passiert?': 'What happened?',
+  'Senden schickt Beschreibung, Fotos, die Form mit ihren Einstellungen und, falls angegeben, deine Mail Adresse per E-Mail an sliceup. Die Mail bleibt im Postfach, damit wir antworten können.': 'Send emails your description, photos, the shape with its settings and, if given, your email address to sliceup. The email stays in the inbox so we can reply.',
   'Foto hinzufügen': 'Add photo',
   'Was ist passiert? Zum Beispiel: ab 3 cm wird die Wand flach.': 'What happened? For example: the wall goes flat after 3 cm.',
   'Auswerten': 'Check',
@@ -38,6 +58,11 @@ const EN = {
   'ASA: Tür und Deckel schliessen und die Kammer vorheizen lassen, sie wird etwa 50 Grad warm. Bisher nur mit Wave und Düse 0.8 gedruckt.': 'ASA: close the door and lid and let the chamber preheat, it reaches about 50 °C. Only printed with Wave and a 0.8 nozzle so far.',
   'Am X2D kommt die Seitenluft hinten schwächer an. Sehr breite Wave Formen zuerst klein testen.': 'On the X2D the side air is weaker at the back. Test very wide Wave shapes at a small size first.',
   'Wave am Drucker auf 100 % lassen. Schneller wird die Wand flach.': 'Keep Wave at 100 % on the printer. Faster makes the wall go flat.',
+  'Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Für die 2.4 Düse im Abschnitt [extruder] max_extrude_cross_section: 50 setzen.': 'Klipper aborts thick strands when max_extrude_cross_section in printer.cfg is small. For the 2.4 nozzle set max_extrude_cross_section: 50 in the [extruder] section.',
+  'Spaghetti Erkennung, Filamentende, Verwicklung, Verstopfung und beim X2D der Luftdruck am Extruder. Ausgeschaltet läuft der Druck ohne diese Schutzfunktionen.': 'Spaghetti detection, filament runout, tangle, clog and on the X2D the extruder air pressure. When off, the print runs without these protections.',
+  'Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.': 'Bambu monitoring is off: the print runs without spaghetti detection, filament runout and clog protection.',
+  'Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.': 'The file is raw G-code and bypasses the checks of a slicer. Use at your own risk and stay with the printer for the first print.',
+  'Nur LED Leuchtmittel mit wenig Leistung verwenden und Abstand zur Wand lassen. PLA wird ab etwa 55 Grad weich, PETG und ASA vertragen mehr Wärme. Den Netzanschluss macht eine Fachperson.': 'Use low power LED bulbs only and keep a gap to the wall. PLA softens from about 55 °C, PETG and ASA take more heat. Have a qualified person do the mains wiring.',
   'Filament': 'Filament',
   'Rolle': 'Line type',
   'Volumenstrom': 'Flow rate',
@@ -366,6 +391,18 @@ const MSG = [
   [/^Kammertemperatur (\S+) ausserhalb 40 bis 65$/, 'Chamber temperature $1 outside 40 to 65'],
   [/^Kammertemperatur (\S+) im Startcode nicht gefunden, Kammer bleibt beim Wert der Vorlage$/, 'Chamber temperature $1 not found in the start code, the chamber stays at the template value'],
   [/^Segment (\d+): (.*)$/s, (m, r) => `Segment ${m[1]}: ${r(m[2])}`],
+  [/^Bahn beruehrt den Sperrbereich X (\S+) bis (\S+), Y (\S+) bis (\S+)$/, 'Path touches the excluded area X $1 to $2, Y $3 to $4'],
+  [/^Beschleunigung (\S+) ausserhalb 1 bis (\S+) mm\/s2$/, 'Acceleration $1 outside 1 to $2 mm/s2'],
+  [/^Tempo (\S+) mm\/s ueber (\S+) mm\/s$/, 'Speed $1 mm/s above $2 mm/s'],
+  [/^Fahrt mit (\S+) mm\/s unter (\S+) mm\/s$/, 'Travel at $1 mm/s below $2 mm/s'],
+  [/^Wartezeit (\S+) s ueber (\S+) s$/, 'Dwell $1 s above $2 s'],
+  [/^Extrusion bei (\S+) Grad, mindestens (\S+) Grad noetig$/, 'Extrusion at $1 °C, at least $2 °C needed'],
+  [/^Temperatur (\S+) mehr als (\S+) Grad ueber dem Materialbereich (\S+) bis (\S+)$/, 'Temperature $1 more than $2 °C above the material range $3 to $4'],
+  [/^stehende Extrusion (\S+) mm3 ueber (\S+) mm3$/, 'Stationary extrusion $1 mm3 above $2 mm3'],
+  [/^Der Endcode schaltet die Heizungen nicht aus .*$/, 'The end code does not turn the heaters off (M104 S0, M140 S0, TURN_OFF_HEATERS, END_PRINT or PRINT_END missing)'],
+  [/^Hoehe (\S+) mm ueber dem Bauraum \((\S+) mm\)$/, 'Height $1 mm above the build volume ($2 mm)'],
+  [/^Radius (\S+) mm passt nicht in den Bauraum$/, 'Radius $1 mm does not fit the build volume'],
+  [/^Durchmesser (\S+) mm passt nicht in den Bauraum$/, 'Diameter $1 mm does not fit the build volume'],
   [/^Zeile (\d+): (.*)$/s, (m, r) => `Line ${m[1]}: ${r(m[2])}`],
   [/^Spiralvase: (.*)$/s, (m, r) => `Spiral vase: ${r(m[1], true)}`],
   [/^Strangwand: (.*)$/s, (m, r) => `Strand wall: ${r(m[1], true)}`],
@@ -398,7 +435,7 @@ const MSG = [
   [/^Platte (.+) ist fuer Generic (\S+) nicht freigegeben, Betttemperatur der Textured PEI Platte \((\S+) Grad\) verwendet$/, 'Plate $1 is not approved for Generic $2, using the bed temperature of the Textured PEI plate ($3 °C)'],
   [/^Duesentemperatur (\S+) ausserhalb 150 bis (\S+)$/, 'Nozzle temperature $1 outside 150 to $2'],
   [/^Duesentemperatur (\S+) ausserhalb des Materialbereichs (\S+) bis (\S+)$/, 'Nozzle temperature $1 outside the material range $2 to $3'],
-  [/^Betttemperatur (\S+) ausserhalb 0 bis 110$/, 'Bed temperature $1 outside 0 to 110'],
+  [/^Betttemperatur (\S+) ausserhalb 0 bis (\S+)$/, 'Bed temperature $1 outside 0 to $2'],
   [/^Hoehe (\S+) mm ueber der Bambu Modellgrenze (\S+) mm des (.+)$/, 'Height $1 mm above the Bambu model limit of $2 mm for the $3'],
   [/^TPU nicht ueber das AMS fuehren \(ausser TPU for AMS\): externe Spule einlegen und in Bambu Studio zuordnen\. TPU ist am Drucker noch nicht getestet\.$/, 'Do not feed TPU through the AMS (except TPU for AMS): load an external spool and assign it in Bambu Studio. TPU has not been tested on the printer yet.'],
   [/^Querschnitt (\S+) mm2 ueber Klipper max_extrude_cross_section (\S+) mm2 \(Z (\S+)\)$/, 'Cross section $1 mm2 above Klipper max_extrude_cross_section $2 mm2 (Z $3)'],
@@ -535,9 +572,17 @@ function msgEn(text, technical = false) {
   for (const [re, out] of FRAG) s = s.replace(re, out);
   return s;
 }
+const DE_WORDS = [
+  [/Duese/g, 'Düse'], [/Luefter/g, 'Lüfter'], [/\bueber/g, 'über'], [/\bUeber/g, 'Über'], [/hoechstens/g, 'höchstens'],
+  [/muessen/g, 'müssen'], [/koennen/g, 'können'], [/kuerzer/g, 'kürzer'], [/groesser/g, 'grösser'], [/Hoehe/g, 'Höhe'],
+  [/hoehe/g, 'höhe'], [/Rueckzug/g, 'Rückzug'], [/noetig/g, 'nötig'], [/beruehrt/g, 'berührt'], [/Pruefung/g, 'Prüfung'], [/pruefen/g, 'prüfen'],
+  [/ungueltig/g, 'ungültig'], [/fuer/g, 'für'], [/Fuer/g, 'Für'], [/waere/g, 'wäre'], [/unterstuetzt/g, 'unterstützt'],
+  [/Ueberhang/g, 'Überhang'], [/haengt/g, 'hängt'], [/beschaedigt/g, 'beschädigt']
+];
+const deDisplay = s => DE_WORDS.reduce((t, [re, out]) => t.replace(re, out), s);
 export function tMsg(text) {
   const s = String(text ?? '');
-  return lang === 'en' ? msgEn(s) : s;
+  return lang === 'en' ? msgEn(s) : deDisplay(s);
 }
 
 export const EN_TEXT = EN;

@@ -16,7 +16,7 @@ sliceup is licensed under the AGPL 3.0. To keep the option of offering sliceup u
 By submitting a contribution (code, profiles, documentation or other material) to this repository you agree that:
 
 1. You wrote the contribution yourself, or you have the right to submit it.
-2. You grant the maintainer of sliceup a perpetual, worldwide, non exclusive, royalty free, irrevocable license to use, copy, modify, distribute and sublicense your contribution, under the AGPL 3.0 and under any other license.
+2. You grant the maintainer of sliceup a perpetual, worldwide, non exclusive, royalty free, irrevocable license to use, copy, modify, distribute and sublicense your contribution, under the AGPL 3.0 and under any other license. This does not cover third party material listed in NOTICE.md (for example start and end code from Bambu Studio and OrcaSlicer), which stays under its own license.
 3. Your contribution is also published under the AGPL 3.0, so it always stays available to everyone as free software.
 4. You keep the copyright of your contribution.
 

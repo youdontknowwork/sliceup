@@ -34,7 +34,18 @@ export const LIMITS = deepFreeze({
   firstTravelMinZ: 2,
   heightGridCell: 1,
   minLayerTime: 6,
-  minLayerTimeH2: 2
+  minLayerTimeH2: 2,
+  minExtrudeTemp: 150,
+  tempOverMaterial: 20,
+  maxAccel: 50000,
+  maxSpeed: 1000,
+  minTravelSpeed: 1,
+  zFeedRange: [60, 30000],
+  maxRetractLen: 15,
+  maxRetractSpeed: 150,
+  maxHop: 5,
+  maxDwell: 600,
+  stationaryMaxVolume: 50
 });
 
 export const DEFAULT_PREP_TIME_SEC = 6 * 60;

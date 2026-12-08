@@ -164,3 +164,27 @@ test('Formgrenze haelt bei verdrehter Form und misst den echten Abstand zur Lage
   const groove = { profile: [[0.6, 0], [0.767, 0.346], [1, 1]], height: 130, diameter: 120, outline: 'flower', petals: 7, petalDepth: 0.4, petalRound: 0.05, twist: 75 };
   assert.equal(shape(groove, 55).base.cut, undefined);
 });
+
+test('Spiralvase: Vorschau folgt der Drehung, Kanten liegen auf Netzpunkten, Neigung bleibt senkrecht gemessen', () => {
+  const params = { height: 60, diameter: 60, outline: 'star', petals: 6, petalDepth: 0.3, rounding: 0.1, twist: 90, floor: 'none' };
+  const plain = previewSurface(params, ctx, { cols: 120, rows: 80 });
+  const same = previewSurface({ ...params, twist: 0 }, ctx, { cols: 120, rows: 80 });
+  const flat = previewSurface({ ...params, twist: 0 }, ctx, { cols: 120, rows: 80, follow: true });
+  assert.deepEqual(flat.pos, same.pos);
+  assert.deepEqual(flat.over, same.over);
+  const sf = previewSurface(params, ctx, { cols: 120, rows: 80, follow: true, align: 6 });
+  const W = 121, radius = (s, j, i) => Math.hypot(s.pos[(j * W + i) * 3] - 100, s.pos[(j * W + i) * 3 + 1] - 100);
+  let low = 0;
+  for (let i = 1; i < 20; i++) if (radius(sf, 0, i) < radius(sf, 0, low)) low = i;
+  for (const j of [10, 40, 80]) {
+    let m = 0;
+    for (let i = 1; i < 20; i++) if (radius(sf, j, i) < radius(sf, j, m)) m = i;
+    assert.equal(m, low, `Tal wandert in Zeile ${j}`);
+    assert.ok(Math.abs(radius(sf, j, low) - Math.min(...Array.from({ length: 120 }, (_, i) => radius(sf, j, i)))) < 1e-3);
+  }
+  assert.ok(Math.abs(sf.uv[(80 * W) * 2] - sf.uv[0] - 0.25) < 1e-6);
+  const mean = s => s.over.reduce((a, b) => a + b, 0) / s.over.length;
+  assert.ok(Math.abs(mean(sf) - mean(plain)) < 1.5, `Neigung ${mean(sf).toFixed(2)} gegen ${mean(plain).toFixed(2)}`);
+  const pick = previewSurface(params, ctx, { cols: 119, rows: 80, follow: true });
+  assert.ok(Math.abs(mean(pick) - mean(plain)) < 1.5);
+});

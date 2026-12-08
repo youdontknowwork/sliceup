@@ -11,7 +11,7 @@ import { isX2D, x2dFanConfig, x2dLayerChangeLines } from './x2d.js';
 import { writeKlipperGcode } from './writer-klipper.js';
 import { hasLayerHeight } from './geometry.js';
 import { buildConfigEntries } from './configblock.js';
-import { writeBambuGcode, DEFAULT_GENERATOR } from './writer-bambu.js';
+import { writeBambuGcode, DEFAULT_GENERATOR, FAN_CMDS } from './writer-bambu.js';
 
 const FIRST_LAYER_ACCEL = 500;
 import { getModel } from './models/index.js';
@@ -86,7 +86,17 @@ function buildModel(model, params, ctx) {
   }
   const m = typeof model === 'string' ? getModel(model) : model;
   if (!m || typeof m.build !== 'function') throw new Error('model fehlt: Name, Modellobjekt mit build() oder { segments }');
+  precheckParams(params || {}, ctx.buildVolume);
   return m.build(params || {}, ctx);
+}
+
+function precheckParams(params, bv) {
+  const span = Math.max(bv.x - (bv.minX || 0), bv.y - (bv.minY || 0));
+  const val = k => (typeof params[k] === 'number' && Number.isFinite(params[k]) ? params[k] : null);
+  const h = val('height'), r = val('radius'), d = val('diameter');
+  if (h != null && h > bv.z) throw new Error(`Hoehe ${h} mm ueber dem Bauraum (${bv.z} mm)`);
+  if (r != null && 2 * r > span) throw new Error(`Radius ${r} mm passt nicht in den Bauraum`);
+  if (d != null && d > span) throw new Error(`Durchmesser ${d} mm passt nicht in den Bauraum`);
 }
 
 
@@ -130,8 +140,9 @@ export function generate({ printerProfile, nozzle, material, plate, model, param
   } else if (nozzleTemp < m.tempRange[0] || nozzleTemp > m.tempRange[1]) {
     warnings.push({ level: 'warning', code: 'temp-range', message: `Duesentemperatur ${nozzleTemp} ausserhalb des Materialbereichs ${m.tempRange.join(' bis ')}` });
   }
-  if (!(bedTemp >= 0 && bedTemp <= 110)) {
-    errors.push({ level: 'error', code: 'bed-temp', message: `Betttemperatur ${bedTemp} ausserhalb 0 bis 110` });
+  const bedMax = Number.isFinite(profile.max_bett) && profile.max_bett > 0 ? Math.min(profile.max_bett, 120) : 110;
+  if (!(bedTemp >= 0 && bedTemp <= bedMax)) {
+    errors.push({ level: 'error', code: 'bed-temp', message: `Betttemperatur ${bedTemp} ausserhalb 0 bis ${bedMax}` });
   }
 
   const res = resolvePath(built.segments, {
@@ -153,9 +164,11 @@ export function generate({ printerProfile, nozzle, material, plate, model, param
 
   add(checkPath(resolved, {
     buildVolume: bv, maxFlow, testMode: opt.testMode, layerHeightRef: refH, nozzle: nz,
-    totalSec: time.totalSec, layers, materialRange: m.tempRange, slowFloor: !isKlipper(profile)
+    totalSec: time.totalSec, layers, materialRange: m.tempRange, slowFloor: !isKlipper(profile), startTemp: nozzleTemp
   }));
-  add(checkOps(ops, { buildVolume: bv }));
+  add(checkOps(ops, { buildVolume: bv, zOffset: Number(profile.z_offset) || 0 }));
+  if (!(opt.zFeed >= LIMITS.zFeedRange[0] && opt.zFeed <= LIMITS.zFeedRange[1])) errors.push({ level: 'error', code: 'z-feed', message: `zFeed ${opt.zFeed} ausserhalb ${LIMITS.zFeedRange.join(' bis ')} mm/min` });
+  if (!FAN_CMDS.has(opt.fanCmd)) errors.push({ level: 'error', code: 'fan-cmd', message: `fanCmd ${JSON.stringify(opt.fanCmd)} nicht erlaubt` });
   add(checkLayerTimes(ops, layers, { tested: modelTested }));
 
   let filamentLength = 0, top = -Infinity, maxQ = 0, extrusionSegments = 0, travelSegments = 0;

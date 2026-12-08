@@ -5,18 +5,18 @@
 The start, end and layer change G-code in `druckerprofile/` and the 3MF project templates in `vorlagen/` and `web/*_3mf.json` were taken from files exported with the official slicers:
 
 * Bambu Studio, https://github.com/bambulab/BambuStudio, GNU AGPL 3.0
-* OrcaSlicer, https://github.com/SoftFever/OrcaSlicer, GNU AGPL 3.0 (RatRig profile)
+* OrcaSlicer, https://github.com/OrcaSlicer/OrcaSlicer, GNU AGPL 3.0 (RatRig profile)
 
 They are redistributed here under the same license. Placeholders were added so sliceup can fill in temperatures, bed size and layer count.
 
 ## three.js
 
-The 3D preview loads three.js 0.160.0 from cdn.jsdelivr.net. three.js is MIT licensed, https://github.com/mrdoob/three.js. The offline file `sliceup_offline.html` contains a bundled copy of three.js under its MIT license:
+The page and the offline file `sliceup_offline.html` contain a bundled copy of three.js 0.187.0. three.js is MIT licensed, https://github.com/mrdoob/three.js. The page also serves the license as `three-license.txt`:
 
 ```
 The MIT License
 
-Copyright © 2010-2024 three.js authors
+Copyright © 2010-2026 three.js authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

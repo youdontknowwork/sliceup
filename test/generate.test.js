@@ -298,3 +298,28 @@ test('Ueberfahrschutz in der ganzen Datei (P3)', { skip }, () => {
   assert.ok(r.infos.some(i => i.code === 'travel-lift'));
   assert.ok(r.warnings.some(w => w.code === 'head-collision'), 'Senken 10 mm neben dem 20 mm Pin');
 });
+
+test('Grenzen fuer Temperatur, Beschleunigung, Tempo, Wartezeit, Rueckzug, Menge im Stand und Optionen', { skip }, () => {
+  const sec = { model: 'rect', w: 0.4, h: 0.2 };
+  const base = (extra = {}, extraTravel = {}) => [
+    { type: 'travel', x: 100, y: 100, z: 0.2, ...extraTravel },
+    { type: 'extrude', x: 110, y: 100, z: 0.2, section: sec, speed: 10, ...extra },
+    { type: 'extrude', x: 120, y: 100, z: 0.2, section: sec, speed: 10 }
+  ];
+  const codesOf = (segs, options = {}) => generate({ printerProfile: loadProfile('A1'), nozzle: 0.4, material: 'PLA', model: { segments: segs }, options }).errors.map(e => e.code);
+  assert.deepEqual(codesOf(base()), []);
+  assert.ok(codesOf(base({ temp: 20 })).includes('cold-extrude'));
+  assert.ok(codesOf(base({ temp: 300 })).includes('temp'));
+  assert.ok(codesOf(base({ accel: 0 })).includes('accel'));
+  assert.ok(codesOf(base({ accel: 1e9 })).includes('accel'));
+  assert.ok(codesOf(base({}, { speed: 1e6 })).includes('speed'));
+  assert.ok(codesOf(base({}, { speed: 1e-3 })).includes('travel-speed'));
+  assert.ok(codesOf(base({ dwell: 1e9 })).includes('dwell'));
+  assert.ok(codesOf(base({}, { retract: { len: 1000 } })).includes('retract'));
+  assert.ok(codesOf([...base(), { type: 'stationary', x: 120, y: 100, z: 0.2, section: { model: 'volume', volume: 1000 }, flowRate: 5 }]).includes('blob'));
+  assert.ok(codesOf(base(), { zFeed: 1e9 }).includes('z-feed'));
+  assert.ok(codesOf(base(), { fanCmd: 'M104 S300\nM106' }).includes('fan-cmd'));
+  const last = base();
+  last[2].temp = 0;
+  assert.deepEqual(codesOf(last), []);
+});

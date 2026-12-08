@@ -28,8 +28,8 @@ async function shrinkPhoto(file) {
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise(res => c.toBlob(b => res(b || file), 'image/jpeg', 0.85));
-  } catch { return file; }
+    return await new Promise(res => c.toBlob(b => res(b || null), 'image/jpeg', 0.85));
+  } catch { return null; }
 }
 
 function el(tag, props = {}, kids = []) {
@@ -81,7 +81,8 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     const send = el('button', { type: 'button', class: 'rp-ask rp-go' });
     const mail = el('a', { class: 'ghost rp-mail', target: '_blank', rel: 'noopener' });
     const copy = el('button', { type: 'button', class: 'ghost' });
-    const note = el('p', { class: 'hint rp-note' });
+    const note = el('p', { class: 'hint rp-note', 'aria-live': 'polite' });
+    const privacy = el('p', { class: 'hint rp-privacy' });
     const skill = el('button', { type: 'button', class: 'ghost' });
     skill.addEventListener('click', async () => {
       try { await saveSkill(); note.textContent = tr('Die Zip Datei in Claude unter Einstellungen, Fähigkeiten, Skills hochladen. Danach versteht dein Claude sliceup auch ausserhalb dieser Seite.'); }
@@ -95,15 +96,20 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
       el('div', { class: 'rp-head' }, [title, close]), settings, info,
       el('div', { class: 'rp-photo' }, [shots, addBtn, pick]), text,
       el('div', { class: 'rp-row' }, [ask]), out, follow, reply,
-      el('div', { class: 'rp-row' }, [send]),
+      el('div', { class: 'rp-row' }, [send]), privacy,
       el('div', { class: 'rp-row rp-send' }, [mail, copy, skill]), note
     ]);
-    const ui = { d, reply, send, skill, info, shots, pick, addBtn, text, ask, out, follow, more, moreBtn, mail, copy, note, close, title, settings };
+    const ui = { d, privacy, reply, send, skill, info, shots, pick, addBtn, text, ask, out, follow, more, moreBtn, mail, copy, note, close, title, settings };
     close.addEventListener('click', () => { if (ctrl) ctrl.abort(); d.close(); });
     d.addEventListener('click', e => { if (e.target === d) { if (ctrl) ctrl.abort(); d.close(); } });
     addBtn.addEventListener('click', () => pick.click());
     pick.addEventListener('change', async () => {
-      for (const f of [...pick.files].slice(0, MAX_PHOTOS - photos.length)) photos.push(await shrinkPhoto(f));
+      let bad = 0;
+      for (const f of [...pick.files].slice(0, MAX_PHOTOS - photos.length)) {
+        const b = await shrinkPhoto(f);
+        if (b) photos.push(b); else bad++;
+      }
+      if (bad) note.textContent = tr('Ein Foto konnte nicht gelesen werden. Bitte als JPEG oder PNG hinzufügen.');
       pick.value = '';
       drawShots();
     });
@@ -151,7 +157,7 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     ui.shots.replaceChildren(...photos.map((b, i) => {
       const img = el('img', { alt: '' });
       img.src = URL.createObjectURL(b);
-      const x = el('button', { type: 'button', class: 'rp-del', title: tr('Entfernen'), text: '×' });
+      const x = el('button', { type: 'button', class: 'rp-del', title: tr('Entfernen'), 'aria-label': tr('Entfernen'), text: '×' });
       x.addEventListener('click', () => { photos.splice(i, 1); drawShots(); });
       return el('span', { class: 'rp-shot' }, [img, x]);
     }));
@@ -172,6 +178,14 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     ui.skill.textContent = tr('sliceup Wissen für Claude');
     ui.skill.hidden = direct() || !(saveSkill && knowledge);
     ui.close.title = tr('Schliessen');
+    ui.close.setAttribute('aria-label', tr('Schliessen'));
+    ui.text.setAttribute('aria-label', tr('Was ist passiert?'));
+    ui.more.setAttribute('aria-label', tr('Nachfragen ...'));
+    ui.reply.setAttribute('aria-label', tr('Deine Mail für eine Antwort (freiwillig)'));
+    ui.privacy.textContent = tr('Senden schickt Beschreibung, Fotos, die Form mit ihren Einstellungen und, falls angegeben, deine Mail Adresse per E-Mail an sliceup. Die Mail bleibt im Postfach, damit wir antworten können.') + ' ';
+    const more = el('button', { type: 'button', text: tr('Datenschutz') });
+    more.addEventListener('click', () => { ui.d.close(); window.dispatchEvent(new Event('sliceup-about')); });
+    ui.privacy.append(more);
   }
 
   async function reportData() {
@@ -244,7 +258,7 @@ export function createReport({ button, getSettings, knowledge = '', saveSkill = 
     const s = getSettings();
     ui.settings.textContent = settingsLine(s);
     const dir = direct();
-    ui.send.hidden = !dir; ui.reply.hidden = !dir; ui.send.disabled = false;
+    ui.send.hidden = !dir; ui.reply.hidden = !dir; ui.privacy.hidden = !dir; ui.send.disabled = false;
     ui.mail.hidden = !REPORT_MAIL || dir;
     ui.skill.hidden = dir || !(saveSkill && knowledge);
     ui.note.textContent = '';

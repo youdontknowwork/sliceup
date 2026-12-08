@@ -86,3 +86,9 @@ test('X2D: der Aufruf des Nutzers schreibt eine Datei (linke Duese), Kurznamen x
   assert.match(text, /^; filament_map = 1$/m);
   assert.match(text, /^M620\.10 A0 F299\.339 H0\.4 T240 P210 S1$/m);
 });
+
+test('CLI: Ausgabename bleibt im Ordner, auch bei fremdem Profilschluessel', () => {
+  const n = defaultOutName('pin-support', '../../../x/evil', 0.4, 'PLA');
+  assert.ok(!n.includes('/') && !n.includes('..'), n);
+  assert.equal(defaultOutName('pin-support', 'A1MINI', 0.4, 'PLA'), 'pin_support_a1mini_0.4_pla.gcode');
+});

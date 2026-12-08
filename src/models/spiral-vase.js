@@ -902,6 +902,28 @@ export function previewSurface(params = {}, ctx = {}, opts = {}) {
   const step = S.hasRelief ? clampStep(p) * dz : Infinity;
   const stitched = p.mode === 'stitches' || p.mode === 'distortion';
   const swellA = p.mode === 'swell' ? p.swellAmp : 0;
+  const follow = opts.follow ? (+p.twist || 0) / 360 : 0;
+  let u0 = 0;
+  const feat = Math.round(opts.align || 0);
+  if (feat >= 2) {
+    const n = 180, span = 1 / feat, zm = 0.5;
+    let best = Infinity, bu = 0;
+    for (let k = 0; k < n; k++) { const u = k / n * span, r = S.base(u + follow * zm, zm); if (r < best) { best = r; bu = u; } }
+    const rAt = u => S.base(u + follow * zm, zm);
+    let lo = bu - span / n, hi = bu + span / n;
+    for (let k = 0; k < 40; k++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (rAt(a) < rAt(b)) hi = b; else lo = a; }
+    bu = (lo + hi) / 2;
+    const cell = 1 / cols;
+    u0 = bu - Math.floor(bu / cell) * cell;
+  }
+  const lift = follow ? new Float64Array(nv) : null;
+  const half = follow !== 0 && cols % 2 === 0;
+  const shift = new Float64Array(rows + 1);
+  for (let j = 0; j <= rows; j++) shift[j] = u0 + follow * clamp01((j * dz - geo.zTop) / geo.wallH);
+  const at = (arr, o, x) => {
+    const f = Math.floor(x), t = x - f, i = ((f % cols) + cols) % cols;
+    return t < 1e-9 ? arr[o + i] : arr[o + i] + (arr[o + i + 1] - arr[o + i]) * t;
+  };
   let prevY = null;
   const curY = new Float64Array(W), curX = new Float64Array(W), curB = new Float64Array(W), prevX = new Float64Array(W), prevB = new Float64Array(W);
   for (let j = 0; j <= rows; j++) {
@@ -910,18 +932,23 @@ export function previewSurface(params = {}, ctx = {}, opts = {}) {
     const wall = z >= geo.zTop - 1e-9;
     const C = circAt(S, zRel);
     const k = Math.max(0, Math.floor((z - geo.zTop) / hW));
+    const ds = j > 0 ? (shift[j] - shift[j - 1]) * cols : 0;
     for (let i = 0; i <= cols; i++) {
-      const u = i / cols;
+      const u = i / cols + shift[j];
       const rb = S.base(u, zRel);
       let rel = wall || p.floorFollowsPattern ? S.relief(u, z, zRel, j * cols + (i % cols), rb) : 0;
       curX[i] = rel;
-      if (prevY && step < Infinity) rel = limitStep(prevB[i] + prevY[i], prevB[i] + prevX[i], rb + rel, Math.max(step, Math.abs(rb - prevB[i]))) - rb;
+      if (prevY && step < Infinity) {
+        const pb = ds ? at(prevB, 0, i + ds) : prevB[i], py = ds ? at(prevY, 0, i + ds) : prevY[i], px = ds ? at(prevX, 0, i + ds) : prevX[i];
+        rel = limitStep(pb + py, pb + px, rb + rel, Math.max(step, Math.abs(rb - pb))) - rb;
+      }
       curY[i] = rel;
       curB[i] = rb;
       let r = rb + rel;
       if (stitched && wall) r += stitchOffsetAt(p, u, k, C, zRel, Math.min(1, (z - geo.zTop) / Math.max(h, 1)));
       const vi = j * W + i;
       rad[vi] = Math.max(0.5, r);
+      if (lift) lift[vi] = r - rb;
       uv[vi * 2] = u; uv[vi * 2 + 1] = zRel;
       phase[vi] = (z - (swellA > 0 && wall ? swellOffset(p, swellA, z, geo.zTop, geo.wallH, hW, u, k) : 0)) / hW;
     }
@@ -930,15 +957,21 @@ export function previewSurface(params = {}, ctx = {}, opts = {}) {
   }
   for (let j = 0; j <= rows; j++) {
     const z = j * dz;
+    const ja = Math.max(0, j - 1), jc = Math.min(rows, j + 1);
+    const span = (jc - ja) * dz;
+    const da = (shift[j] - shift[ja]) * cols, dc = (shift[j] - shift[jc]) * cols;
+    const za = clamp01((ja * dz - geo.zTop) / geo.wallH), zc = clamp01((jc * dz - geo.zTop) / geo.wallH);
     for (let i = 0; i <= cols; i++) {
-      const vi = j * W + i, u = i / cols, r = rad[vi];
+      const vi = j * W + i, u = i / cols + shift[j], r = rad[vi];
       pos[vi * 3] = p.centerX + r * Math.cos(u * TAU);
       pos[vi * 3 + 1] = p.centerY + r * Math.sin(u * TAU);
       pos[vi * 3 + 2] = z;
-      const a = rad[Math.max(0, j - 1) * W + i], c = rad[Math.min(rows, j + 1) * W + i];
-      const span = (Math.min(rows, j + 1) - Math.max(0, j - 1)) * dz;
+      if (half && (i & 1)) continue;
+      const a = da ? Math.max(0.5, S.base(u, za) + at(lift, ja * W, i + da)) : rad[ja * W + i];
+      const c = dc ? Math.max(0.5, S.base(u, zc) + at(lift, jc * W, i + dc)) : rad[jc * W + i];
       over[vi] = Math.atan2(Math.abs(c - a), span) * 180 / Math.PI;
     }
+    if (half) for (let i = 1; i < cols; i += 2) over[j * W + i] = (over[j * W + i - 1] + over[j * W + i + 1]) / 2;
   }
   return {
     cols, rows, pos, uv, over, phase, center: { x: p.centerX, y: p.centerY }, zTop: geo.zTop, top: H,

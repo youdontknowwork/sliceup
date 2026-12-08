@@ -21,6 +21,7 @@
   "height": 245,
   "diameter": 254
  },
+ "max_bett": 110,
  "bettmitte": null,
  "platte": null,
  "druckbarer_bereich_extruder": null,

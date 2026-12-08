@@ -6,6 +6,7 @@ import { resolvePath } from '../src/extrusion.js';
 import { layerTable, planPath } from '../src/planner.js';
 import { PathBuilder, rect, circle } from '../src/geometry.js';
 import { generate } from '../src/index.js';
+import { buildVolume } from '../src/profile.js';
 
 const skip = !PROFILE_DIR && 'Druckerprofile nicht gefunden';
 const BV = { x: 256, y: 256, z: 256 };
@@ -29,6 +30,23 @@ test('Bauraum: Punkte ausserhalb sind ein Fehler', () => {
   ok.travelTo(100, 100, 0.2);
   ok.extrudeTo(110, 100, 0.2);
   assert.deepEqual(check(ok).filter(p => p.level === 'error'), []);
+});
+
+test('Bauraum: Sperrbereich aus dem Profil (P1S Schneidbereich)', { skip }, () => {
+  const bv = buildVolume(loadProfile('P1S'));
+  assert.deepEqual(bv.exclude, [{ minX: 0, maxX: 18, minY: 0, maxY: 28 }]);
+  const b = new PathBuilder();
+  b.set({ section: rect(0.4, 0.2), speed: 10 });
+  b.travelTo(30, 30, 0.2);
+  b.travelTo(2, 2, 0.2);
+  b.extrudeTo(16, 26, 0.2);
+  assert.ok(codes(check(b, { buildVolume: bv })).includes('build-volume'));
+  const ok = new PathBuilder();
+  ok.set({ section: rect(0.4, 0.2), speed: 10 });
+  ok.travelTo(100, 100, 0.2);
+  ok.extrudeTo(110, 100, 0.2);
+  assert.deepEqual(check(ok, { buildVolume: bv }).filter(p => p.level === 'error'), []);
+  assert.equal(buildVolume(loadProfile('A1')).exclude, undefined);
 });
 
 function checkPlanned(builder) {
@@ -150,7 +168,7 @@ test('Mindestzeit pro Schicht: Warnung, bei erprobtem Modell nur Hinweis (Befund
 test('Dateipruefung: Endcode faehrt mit zu wenig Abstand ueber den Druck (Befund P1)', () => {
   const frame = body => [
     '; HEADER_BLOCK_START', '; HEADER_BLOCK_END', '; CONFIG_BLOCK_START', '; CONFIG_BLOCK_END', '; EXECUTABLE_BLOCK_START',
-    '; sliceup toolpath start', 'G90', 'G1 X100 Y100 Z30', '; sliceup toolpath end', ...body, '; EXECUTABLE_BLOCK_END'
+    '; sliceup toolpath start', 'G90', 'G1 X100 Y100 Z30', '; sliceup toolpath end', ...body, 'M104 S0', '; EXECUTABLE_BLOCK_END'
   ].join('\n');
   const bbox = { minX: 90, minY: 90, maxX: 110, maxY: 110 };
   const low = checkGcodeText(frame(['G1 E-0.8 F1800', 'G1 Z30.5 F900', 'G1 X0 Y90 F18000', 'G1 X181 F12000']), { top: 30, bbox });
@@ -173,9 +191,10 @@ test('Dateipruefung: Zahlen in Exponentialschreibweise sind ein Fehler (Befund S
 test('Dateipruefung: Platzhalter, Rahmen, F0, Endcode unter der Bahn', () => {
   const good = [
     '; HEADER_BLOCK_START', '; HEADER_BLOCK_END', '; CONFIG_BLOCK_START', '; CONFIG_BLOCK_END',
-    '; EXECUTABLE_BLOCK_START', 'G1 X1 F100', '; sliceup toolpath end', 'G1 Z31', 'G91', 'G1 Z-1', 'G90', '; EXECUTABLE_BLOCK_END'
+    '; EXECUTABLE_BLOCK_START', 'G1 X1 F100', '; sliceup toolpath end', 'G1 Z31', 'G91', 'G1 Z-1', 'G90', 'M140 S0', 'TURN_OFF_HEATERS', '; EXECUTABLE_BLOCK_END'
   ].join('\n');
   assert.deepEqual(checkGcodeText(good, { top: 30 }), []);
+  assert.ok(codes(checkGcodeText(good.replace('M140 S0', 'M140 S60').replace('TURN_OFF_HEATERS', 'M84'), { top: 30 })).includes('end-heaters'));
   assert.ok(codes(checkGcodeText(good + '\nM104 S[NOZZLE_TEMP]', { top: 30 })).includes('placeholder'));
   assert.ok(codes(checkGcodeText(good.replace('G1 Z31', 'G1 Z20'), { top: 30 })).includes('end-z'));
   assert.ok(codes(checkGcodeText(good.replace('G1 X1 F100', 'G1 X1 F0'), { top: 30 })).includes('feed-zero'));

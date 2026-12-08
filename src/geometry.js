@@ -1,3 +1,4 @@
+import { LIMITS } from './constants.js';
 export const SEGMENT_TYPES = Object.freeze(['extrude', 'travel', 'stationary']);
 
 const finitePos = v => Number.isFinite(v) && v > 0;
@@ -104,6 +105,9 @@ export function normalizeRetract(r) {
   const hop = num(r.hop ?? 0, 'hop');
   if (!(speedF > 0) || !(deSpeedF > 0)) throw new Error('retract: speed und deSpeed muessen > 0 sein');
   if (hop < 0) throw new Error(`retract: hop darf nicht negativ sein (ist ${hop})`);
+  if (len > LIMITS.maxRetractLen) throw new Error(`retract: len ${len} ueber ${LIMITS.maxRetractLen} mm`);
+  if (hop > LIMITS.maxHop) throw new Error(`retract: hop ${hop} ueber ${LIMITS.maxHop} mm`);
+  if (speedF > LIMITS.maxRetractSpeed * 60 || deSpeedF > LIMITS.maxRetractSpeed * 60) throw new Error(`retract: Tempo ueber ${LIMITS.maxRetractSpeed} mm/s`);
   return { len, speedF: Math.round(speedF), deSpeedF: Math.round(deSpeedF), hop };
 }
 

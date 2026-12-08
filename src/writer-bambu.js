@@ -1,5 +1,7 @@
 import { VERSION } from './constants.js';
-import { fmtXYZ, fmtE, fmtFeed, fmtNum, fmtDuration } from './format.js';
+import { fmtXYZ, fmtE, fmtFeed, fmtNum, fmtDuration, safeText } from './format.js';
+
+export const FAN_CMDS = new Set(['M106', 'M106 P1', 'M106 P2', 'M106 P3']);
 import { progress, minutesLeft } from './time.js';
 import { renderConfigBlock } from './configblock.js';
 
@@ -61,7 +63,7 @@ export function renderLayer(op, layerChange = null) {
 export function renderFeature(state) {
   const lines = [];
   if (state.h != null) lines.push(`; LAYER_HEIGHT: ${f6(state.h)}`);
-  if (state.role != null) lines.push(`; FEATURE: ${state.role}`);
+  if (state.role != null) lines.push(`; FEATURE: ${safeText(state.role)}`);
   if (state.w != null) lines.push(`; LINE_WIDTH: ${f6(state.w)}`);
   return lines;
 }
@@ -82,11 +84,11 @@ export function renderOps(ops, { prepSec, totalSec, lastProgress, layerChange = 
   for (const op of ops) {
     switch (op.op) {
       case 'raw': lines.push(op.text); break;
-      case 'comment': lines.push(`; ${String(op.text).replace(/\n/g, ' ')}`); break;
+      case 'comment': lines.push(`; ${safeText(op.text)}`); break;
       case 'temp': lines.push(`${op.wait ? 'M109' : 'M104'} S${Math.round(op.value)}`); break;
       case 'fan': {
         const pwm = fmtNum(255 * op.value / 100, 1);
-        lines.push(`${op.cmd || 'M106'} S${pwm}`);
+        lines.push(`${FAN_CMDS.has(op.cmd) ? op.cmd : 'M106'} S${pwm}`);
         break;
       }
       case 'accel': lines.push(`M204 S${Math.round(op.value)}`); break;

@@ -9,6 +9,7 @@ const require = createRequire(join(DEPS, 'package.json'));
 const esbuild = require('esbuild');
 const PRINTERS = ['A1', 'A1MINI', 'BAMBU_X2D', 'BAMBU_X2DR', 'BAMBU_A2L', 'P1S', 'BAMBU_P2S', 'BAMBU_X1C', 'H2S', 'BAMBU_H2D', 'BAMBU_H2C', 'RATRIG_VC4_500'];
 const WEB = join(ROOT, 'web'), OUT = join(ROOT, 'out', 'web');
+const CLASSIC = ['boot.js', 'splash.js'];
 
 function profileJson(key) {
   const p = JSON.parse(readFileSync(join(ROOT, 'druckerprofile', `${key}.json`), 'utf8'));
@@ -25,7 +26,7 @@ function profileJson(key) {
   return JSON.stringify(p);
 }
 function cleanHtml(html) {
-  return html
+  return '<!DOCTYPE html>\n<html lang="de">\n' + html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<style>([\s\S]*?)<\/style>/g, (m, css) => `<style>${css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n')}</style>`)
     .replace(/<script>([\s\S]*?)<\/script>/g, (m, js) => `<script>${esbuild.transformSync(js, { minify: true, legalComments: 'none' }).code.trim()}</script>`)
@@ -36,7 +37,8 @@ const common = { bundle: true, minify: true, legalComments: 'none', charset: 'ut
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'druckerprofile'), { recursive: true });
-await esbuild.build({ ...common, entryPoints: [join(WEB, 'app.js')], outfile: join(OUT, 'app.js'), format: 'esm', external: ['three', 'three/addons/*'] });
+await esbuild.build({ ...common, entryPoints: [join(WEB, 'app.js')], outfile: join(OUT, 'app.js'), format: 'esm', nodePaths: [join(DEPS, 'node_modules')] });
+for (const f of CLASSIC) writeFileSync(join(OUT, f), esbuild.transformSync(readFileSync(join(WEB, f), 'utf8'), { minify: true, legalComments: 'none' }).code);
 await esbuild.build({ ...common, entryPoints: [join(WEB, 'gen-worker.js')], outfile: join(OUT, 'gen-worker.js'), format: 'esm' });
 writeFileSync(join(OUT, 'index.html'), cleanHtml(readFileSync(join(WEB, 'index.html'), 'utf8')));
 for (const f of readdirSync(WEB)) if (f.endsWith('.json')) writeFileSync(join(OUT, f), JSON.stringify(JSON.parse(readFileSync(join(WEB, f), 'utf8'))));
@@ -60,8 +62,7 @@ const res = await esbuild.build({
 });
 const bundle = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 let html = cleanHtml(readFileSync(join(WEB, 'index.html'), 'utf8'));
-html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
-html = html.replace(/<link rel="(?:preconnect|modulepreload)"[^>]*>\n?/g, '');
+for (const f of CLASSIC) html = html.replace(`<script src="${f}"></script>`, () => `<script>${esbuild.transformSync(readFileSync(join(WEB, f), 'utf8'), { minify: true, legalComments: 'none' }).code.trim()}</script>`);
 html = html.replace('<script type="module" src="app.js"></script>', () => `<script type="module">${bundle}</script>`);
 writeFileSync(join(ROOT, 'sliceup_offline.html'), html);
 rmSync(tmp, { recursive: true, force: true });

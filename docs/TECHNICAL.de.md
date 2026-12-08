@@ -1,5 +1,7 @@
 # sliceup
 
+Stand: Entwicklungsnotiz aus der Zeit von Version 0.4. Umfang, Teststatus der Drucker und Versionsnummern koennen veraltet sein, aktuell gilt das README. Den G-Code Import fuer eigene Drucker gibt es nur in der CLI (`node cli.js drucker-import`), nicht auf der Seite. Die Zeitschaetzung rechnet Weg durch Vorschub plus feste Vorbereitungszeit, ohne Beschleunigung: fuer schnelle Drucke ist sie zu optimistisch.
+
 Hinweis: Pfade unter `testobjekte/` und `druckerprofile/referenz/` gehoeren zur Entwicklungsumgebung und sind nicht Teil dieses Repos. Tests, die sie brauchen, werden uebersprungen.
 
 sliceup ist ein Bahngenerator fuer non planaren 3D Druck auf dem Bambu Lab A1, A1 mini und X2D (linke Duese `BAMBU_X2D`, rechte Bowden Duese `BAMBU_X2DR`, je ein Filament). Statt ein STL in Schichten zu schneiden, beschreibt ein Modell die Bahn direkt, Segment fuer Segment: Querschnitt, Fluss, Tempo, Luefter, Temperatur und Rolle gelten pro Segment. Das Ergebnis ist immer eine fertige `.gcode` Datei mit dem vollen Bambu Startcode (Kalibrierung, `M1002 judge_flag`, AMS Bloecke `M620`/`M621`), der Bahn und dem vollen Endcode. Die Datei laesst sich in Bambu Studio ziehen, dort in der Vorschau pruefen und ueber das Netzwerk an den Drucker schicken.
@@ -43,7 +45,7 @@ Tests: `node --test test/*.test.js` (oder `npm test`).
 | `src/extrusion.js` | Querschnitt, E, Volumenstrom, Pin Formel, `resolvePath` (Runden, Tempo, Drosselung) |
 | `src/planner.js` | Rueckzug, Z Hub, Ueberfahrschutz, Schichtwechsel, Vorschau Tags, Luefter, Temperatur, Zeiten |
 | `src/collision.js` | Hoehenmodell der gedruckten Bahn (1 mm Raster) fuer den Ueberfahrschutz |
-| `src/time.js` | Zeitschaetzung und `M73` Fortschritt wie Bambu Studio |
+| `src/time.js` | Zeitschaetzung (ohne Beschleunigung) und `M73` Fortschritt im Format von Bambu Studio |
 | `src/profile.js` | Vorlagen aus dem Profil, Platzhalter, Bambu Regeln (Platte, Duese, AMS, M73, Temperaturen, Endcode, Nivellierung, Maschinengrenzen, Marken) |
 | `src/configblock.js` | `CONFIG_BLOCK` fuer Bambu Studio |
 | `src/safety.js` | Sicherheitspruefung der Bahn und der fertigen Datei |

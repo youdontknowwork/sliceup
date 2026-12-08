@@ -33,9 +33,16 @@ Plus a solid bottom as one spiral per layer, a lamp socket opening, and an optio
 | RatRig V-Core 4 500 (Klipper, 2.4 nozzle) | Printed and confirmed |
 | Bambu Lab X2D right nozzle, P1S, P2S, X1C, H2S, H2D, H2C | Not yet printed, start code taken from the official slicer |
 
-Nozzles 0.4, 0.6 and 0.8. Materials PLA and PETG. ASA is a beta on the X2D with a 0.8 nozzle in Wave mode. Bambu printers get a `.gcode.3mf` you can drop into Bambu Studio or send straight to the printer. Other printers can be added by importing a G-code file exported from their slicer.
+On the page: nozzles 0.4 and 0.8 (2.4 on the RatRig), materials PLA and PETG. ASA is a beta on the X2D left nozzle with a 0.8 nozzle in Wave mode, not yet printed from the page. Bambu printers get a `.gcode.3mf` you can drop into Bambu Studio or send straight to the printer. The command line also knows the 0.6 nozzle and can add other printers by importing a G-code file exported from their slicer (`node cli.js drucker-import`).
 
 sliceup is a public beta. Every print mode was confirmed by real test prints, but your printer, filament and room are different. Watch the first layers.
+
+## Safety
+
+- sliceup writes raw G-code. It bypasses the checks your slicer would do. sliceup runs its own checks (build volume, temperatures, flow, end code clearance), but you use the files at your own risk.
+- Stay with the printer for the first print of every new shape, printer or material.
+- Turning off the Bambu monitoring switch also turns off spaghetti detection, filament runout, tangle and clog detection.
+- Lamp parts: use low power LED bulbs only and keep a gap between bulb and wall. PLA softens from about 55 °C, PETG and ASA take more heat. Have a qualified person do the mains wiring.
 
 ## Run it locally
 
@@ -75,12 +82,12 @@ Pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first:
 
 sliceup is free software under the [GNU Affero General Public License v3.0](LICENSE). You may use, study, change and share it. If you run a changed version as a service for others, you must offer them its source code too.
 
-Files produced with sliceup (G-code, 3MF) belong to you. The license does not apply to them.
+sliceup claims no rights to the files you produce with it (G-code, 3MF). Note that their start and end code comes from the printer profiles named below.
 
 ## Credits
 
 Inspired by [FullControl](https://fullcontrol.xyz) and OGcode. sliceup contains no code from either project.
 
-Printer start and end code comes from the official printer profiles of [Bambu Studio](https://github.com/bambulab/BambuStudio) and [OrcaSlicer](https://github.com/SoftFever/OrcaSlicer), both AGPL 3.0. The 3D preview uses [three.js](https://threejs.org) (MIT), loaded from a CDN. See [NOTICE.md](NOTICE.md).
+Printer start and end code comes from the official printer profiles of [Bambu Studio](https://github.com/bambulab/BambuStudio) and [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer), both AGPL 3.0. The 3D preview uses [three.js](https://threejs.org) (MIT), bundled into the page. See [NOTICE.md](NOTICE.md).
 
 Bambu Lab, RatRig and the printer names are trademarks of their owners. sliceup is not affiliated with them.
