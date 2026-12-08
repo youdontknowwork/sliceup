@@ -79,3 +79,15 @@ test('Import: Bogen im Endcode haelt Abstand und zwei Duesen landen unter einem 
     assert.ok(arc && +arc[1] >= top + 2 - 1e-6, 'Bogen ueber dem Teil');
   }
 });
+
+test('Import: Delta mit Nullpunkt in der Mitte und sechseckigem Bett', () => {
+  const text = gcode(0.5, 2.4).replace('; printable_area = 0x0,250x0,250x250,0x250', '; printable_area = -69x-120,-138x0,-69x120,69x120,138x0,69x-120').replace('; printable_height = 250', '; printable_height = 565');
+  const { profile: p, warnings, found } = importPrinterGcode(text);
+  assert.ok(!warnings.some(w => /Bett/.test(w)), warnings.join(' | '));
+  assert.deepEqual(p.bettmitte, { x: 0, y: 0 });
+  assert.deepEqual(p.max_modell, { diameter: 239 });
+  assert.match(found.bed, /239 x 565 mm/);
+  const r = generate({ printerProfile: p, nozzle: 0.5, material: 'PLA', model: 'spiral-vase', params: {}, options: { testMode: false } });
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.ok(r.stats.bbox.minX < 0 && r.stats.bbox.maxX > 0 && r.stats.bbox.minY < 0 && r.stats.bbox.maxY > 0);
+});

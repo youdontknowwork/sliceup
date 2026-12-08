@@ -39,6 +39,7 @@ const printerItems = () => [...PRINTERS.map(p => [p.key, p.custom ? tr('{name}, 
 const PLATES = [['textured', 'Textured PEI'], ['smooth', tk('High Temp (glatt)')], ['cool', 'Cool Plate'], ['eng', 'Engineering'], ['supertack', 'Supertack']];
 const COLOR_LABEL = { Filament: tk('Filament'), Rolle: tk('Rolle'), Volumenstrom: tk('Volumenstrom'), Tempo: tk('Tempo'), Luefter: tk('Lüfter'), Kalibrierfeld: tk('Kalibrierfeld') };
 const BED_MARGIN = 5;
+const bedArea = p => { const bv = buildVolume(p); return { x: bv.x, y: bv.y, minX: bv.minX || 0, minY: bv.minY || 0 }; };
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -150,11 +151,11 @@ async function printerChanged(opts = {}) {
   let profile;
   try {
     profile = await loadProfile(state.printer);
-    if (state.view === 'form') viewer.setBed(profile.bauraum, cssColor('--grid'), cssColor('--bed'));
+    if (state.view === 'form') viewer.setBed(bedArea(profile), cssColor('--grid'), cssColor('--bed'));
     if (creator) creator.refresh({ frame: !!opts.frame });
   } catch (e) { return showError(e.message); }
   const r = await run(opts);
-  viewer.setBed(profile.bauraum, cssColor('--grid'), cssColor('--bed'));
+  viewer.setBed(bedArea(profile), cssColor('--grid'), cssColor('--bed'));
   return r;
 }
 
@@ -538,7 +539,7 @@ function applyTheme() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--sky').trim() || '#edf3fb');
   const profile = profiles[state.printer];
-  if (viewer && profile) viewer.setBed(profile.bauraum, cssColor('--grid'), cssColor('--bed'));
+  if (viewer && profile) viewer.setBed(bedArea(profile), cssColor('--grid'), cssColor('--bed'));
   if (creator) creator.repaint();
 }
 function toggleTheme() {
@@ -657,7 +658,7 @@ function init() {
   window.__sliceup = { state, creator, viewer, gen };
   loadProfile(state.printer).catch(() => null).then(() => {
     const profile = profiles[state.printer];
-    if (profile) viewer.setBed(profile.bauraum, cssColor('--grid'), cssColor('--bed'));
+    if (profile) viewer.setBed(bedArea(profile), cssColor('--grid'), cssColor('--bed'));
     creator.activate(true);
     creator.refresh({ frame: true });
     $('colormode').value = 'Filament'; viewer.setColorMode('Filament');

@@ -46,8 +46,8 @@ export function buildVolume(profile) {
   const a = extruderArea(profile);
   const ex = excludeAreas(profile);
   const out = a ? { x: a.maxX, y: a.maxY, z: b.z } : { x: b.x, y: b.y, z: b.z };
-  if (a && a.minX > 0) out.minX = a.minX;
-  if (a && a.minY > 0) out.minY = a.minY;
+  if (a && a.minX !== 0) out.minX = a.minX;
+  if (a && a.minY !== 0) out.minY = a.minY;
   if (ex.length) out.exclude = ex;
   return out;
 }

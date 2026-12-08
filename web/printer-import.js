@@ -92,6 +92,11 @@ export function createPrinterImport({ saveFile, onAdded, onRemoved }) {
     return el('div', { class: 'pi-kv' }, [el('span', { text: k }), el('b', { text: v })]);
   }
 
+  function retractText(p) {
+    const v = Object.values(p.retract || {})[0];
+    return v ? tr('{len} mm, {speed} mm/s, Z Hub {hop} mm', { len: v[0], speed: v[1], hop: v[3] }) : '';
+  }
+
   function showResult(r) {
     const f = r.found;
     const rows = [
@@ -99,7 +104,7 @@ export function createPrinterImport({ saveFile, onAdded, onRemoved }) {
       row(tr('Firmware'), f.flavor === 'klipper' ? 'Klipper' : f.flavor === 'reprap' ? 'RepRapFirmware' : 'Marlin'),
       row(tr('Düse'), `${f.nozzle} mm`),
       row(tr('Bauraum'), f.bed),
-      row(tr('Rückzug'), f.retract),
+      row(tr('Rückzug'), retractText(r.profile)),
       row(tr('Start und Ende'), tr('{a} und {b} Zeilen', { a: f.startLines, b: f.endLines }))
     ];
     const warn = r.warnings.map(w => el('li', { class: 'warn', text: tMsg(w) }));
