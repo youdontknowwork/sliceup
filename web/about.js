@@ -2,7 +2,7 @@ import { tr, onLang } from './i18n.js';
 
 const SECTIONS = [
   ['Über sliceup', ['sliceup ist ein freies Werkzeug für non planaren 3D Druck. Der Quelltext steht unter der AGPL 3.0 auf GitHub.']],
-  ['Betreiber und Kontakt', ['Yvo Kaufmann, Zürich, Schweiz', 'E-Mail: prints@sliceup.xyz']],
+  ['Impressum und Kontakt', ['Betreiber und verantwortlich für diese Seite:', 'Yvo Kaufmann, Zürich, Schweiz', 'E-Mail: prints@sliceup.xyz']],
   ['Was auf deinem Gerät bleibt', ['Formen, G-Code und Vorschau werden in deinem Browser gerechnet. Nichts davon wird hochgeladen. Im lokalen Speicher des Browsers (localStorage) merkt sich die Seite Thema, Sprache, Drucker, Düse, Material und deine Formen. Du kannst das jederzeit in den Browsereinstellungen löschen. Es gibt kein Konto und keine Cookies.']],
   ['Wenn du einen Druck meldest', ['Mit «Senden» gehen deine Beschreibung, bis zu drei Fotos, die Form mit ihren Einstellungen und, falls angegeben, deine E-Mail Adresse per E-Mail an den Betreiber. Fotos werden vorher im Browser verkleinert, Standortdaten fallen dabei weg. Die Mail wird über Cloudflare Email Service zugestellt und bleibt im Postfach, bis die Meldung erledigt ist, höchstens 12 Monate. Deine Adresse wird nur für eine Antwort verwendet und nie weitergegeben. Um Missbrauch zu bremsen, zählt Cloudflare kurz die Anfragen pro IP Adresse.']],
   ['Hosting und Statistik', ['Die Seite läuft bei Cloudflare. Cloudflare verarbeitet dabei technisch nötige Daten wie IP Adresse und Browserkennung. Cloudflare Web Analytics zählt Besuche ohne Cookies und ohne Personenprofil.']],
