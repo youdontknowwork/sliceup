@@ -1,5 +1,5 @@
 import { previewSurface, vortexOffset } from './src/models/spiral-vase.js';
-import { patternValue, PATTERN_NAMES, profileFunction, TAN_MIN, TAN_MAX } from './src/surface.js';
+import { patternValue, PATTERN_NAMES, profileFunction, cageSampler, TAN_MIN, TAN_MAX } from './src/surface.js';
 import { BodyView, Handles, rayPlane, silhouetteU, renderThumb } from './preview.js';
 import {
   MODE_CARDS, cardOf, MODE_STEPS, VORTEX_MOTION_LABEL, STRAND_MODES, PATTERN_LABEL, SEEDED, WAVY, PROFILE_PRESETS,
@@ -646,7 +646,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       vw = null; paint();
     };
     const viewOf = () => {
-      const R = Math.max(maxRadius(D) * 1.22, 30), Z = Math.max(D.height * 1.1, 40);
+      const R = Math.max(maxRadius(D) * (D.cage ? Math.max(1, ...D.cage.f) : 1) * 1.22, 30), Z = Math.max(D.height * 1.1, 40);
       const m = 44, s = Math.min((c.width - 2 * m) / (2 * R), (c.height - m - 16) / Z);
       return { s, cx: c.width / 2, z0: c.height - m, R, Z };
     };
@@ -669,10 +669,28 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       try { f = profileCurve(); } catch { return; }
       const N = 160, pts = [];
       for (let i = 0; i <= N; i++) { const t = i / N; pts.push([f(t), t * D.height]); }
+      let env = null;
+      if (D.cage && D.cage.f.some(q => Math.abs(q - 1) > 1e-3)) {
+        try {
+          const cg = cageSampler(D.cage), U = Math.max(96, D.cage.cols * 12);
+          env = pts.map(([r, z]) => { let lo = Infinity, hi = 0; for (let i = 0; i < U; i++) { const q = cg(i / U, z / D.height); if (q < lo) lo = q; if (q > hi) hi = q; } return [r * lo, r * hi, z]; });
+        } catch { env = null; }
+      }
+      const outer = env ? env.map(([, hi, z]) => [hi, z]) : pts;
       g.fillStyle = soft; g.beginPath();
-      pts.forEach(([r, z], i) => { const [x, y] = toPx(r, z); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-      for (let i = N; i >= 0; i--) { const [x, y] = toPx(-pts[i][0], pts[i][1]); g.lineTo(x, y); }
+      outer.forEach(([r, z], i) => { const [x, y] = toPx(r, z); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      for (let i = N; i >= 0; i--) { const [x, y] = toPx(-outer[i][0], outer[i][1]); g.lineTo(x, y); }
       g.closePath(); g.fill();
+      if (env) {
+        g.strokeStyle = '#2fb4e3'; g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round';
+        const flat = env.every(([lo, hi]) => hi - lo < 0.05);
+        for (const sgn of [1, -1]) for (const [k, dash] of flat ? [[1, []]] : [[1, []], [0, [7, 7]]]) {
+          g.globalAlpha = sgn > 0 ? 1 : 0.35; g.setLineDash(dash); g.beginPath();
+          env.forEach((e, i) => { const [x, y] = toPx(sgn * e[k], e[2]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+          g.stroke();
+        }
+        g.setLineDash([]); g.globalAlpha = 1;
+      }
       const lim = Math.tan(((STRAND_MODES.has(modeFor(D.mode, getCtx().nozzle)) ? STRAND_SHAPE_LIMIT : 50) + 3) * Math.PI / 180);
       g.lineWidth = 4.5; g.lineJoin = 'round'; g.lineCap = 'round';
       for (const sgn of [1, -1]) {
