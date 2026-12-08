@@ -6,5 +6,5 @@
   d.lang = lg;
   var dark = th ? th === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', dark ? '#0d1016' : '#eef1f6');
+  if (m) m.setAttribute('content', dark ? '#070a12' : '#f2f5fa');
 })();

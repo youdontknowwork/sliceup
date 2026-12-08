@@ -180,7 +180,8 @@ test('Erstellen: Wave Reihe als Stufe auf den Wert der Duese', () => {
 
 test('Erstellen: Zufallsformen bleiben druckbar und sind immer Still', () => {
   const modes = new Set(), outlines = new Set(), patterns = new Set();
-  let hMin = Infinity, hMax = 0, plain = 0, knots = 0;
+  let hMin = Infinity, hMax = 0, plain = 0, knots = 0, twisted = 0;
+  const colors = new Set(), shapes = new Set();
   for (let s = 1; s <= 3000; s++) {
     const seed = s * 7919 + 3;
     const D = randomDesign(seed);
@@ -190,18 +191,35 @@ test('Erstellen: Zufallsformen bleiben druckbar und sind immer Still', () => {
     hMin = Math.min(hMin, D.height); hMax = Math.max(hMax, D.height);
     profileOk(D, `Wurf ${seed}`);
     assert.equal(D.floor, 'solid');
+    colors.add(D.color); shapes.add(D.profile.map(p => Math.sign(p[2])).join(''));
+    if (D.twist) twisted++;
+    const wide = maxRadius(D);
+    assert.ok(wide <= 62 && D.height >= 70 && D.height <= 200, `Wurf ${seed}: Groesse ${wide} x ${D.height}`);
+    assert.ok(D.profile[0][0] >= 18 && D.profile[0][0] >= 0.45 * wide, `Wurf ${seed}: Fuss ${D.profile[0][0]} bei ${wide}`);
+    assert.ok(D.patternDepth <= patternDepthMax(D.pattern, 0.4, D) + 1e-9, `Wurf ${seed}: Mustertiefe ${D.patternDepth}`);
+    const curve = profileCurve(D), N = 1500;
+    let before = curve(0);
+    for (let k = 1; k <= N; k++) {
+      const now = curve(k / N);
+      assert.ok(Math.atan2(Math.abs(now - before), D.height / N) * 180 / Math.PI <= 35, `Wurf ${seed}: Kurve bei ${(k / N * D.height).toFixed(1)} mm zu steil`);
+      assert.ok(now >= 11.9 && now <= 62.1, `Wurf ${seed}: Radius ${now.toFixed(2)}`);
+      before = now;
+    }
     for (let i = 1; i < D.profile.length; i++) {
       const dz = D.profile[i][1] - D.profile[i - 1][1], dr = Math.abs(D.profile[i][0] - D.profile[i - 1][0]);
       assert.ok(Math.atan2(dr, dz) * 180 / Math.PI <= 35, `Wurf ${seed} (${D.mode}): Profil ${JSON.stringify(D.profile)}`);
     }
     assert.ok(Math.abs(D.twist) * Math.PI / 180 * maxRadius(D) / D.height <= 0.45 + 1e-9, `Wurf ${seed}: Drehung ${D.twist}`);
-    resolveSpiralParams(designToJob(D, { nozzle: 0.4 }).params, ctxOf(0.4));
+    for (const n of [0.4, 0.8]) resolveSpiralParams(designToJob(D, { nozzle: n }).params, ctxOf(n));
   }
   assert.deepEqual([...modes], ['smooth']);
   assert.equal(outlines.size, 4);
-  assert.ok(plain / 3000 > 0.65, 'meist ohne Muster');
+  assert.ok(plain / 3000 > 0.5 && plain / 3000 < 0.8, 'oft ohne Muster, aber nicht immer');
   assert.ok(knots / 3000 >= 6, 'Profile mit mehreren Bauchungen');
   assert.ok(patterns.size > 15);
+  assert.ok(shapes.size > 150, 'viele verschiedene Silhouetten');
+  assert.ok(colors.size >= 20);
+  assert.ok(twisted / 3000 > 0.2 && twisted / 3000 < 0.6);
   assert.ok(hMin <= 75 && hMax >= 190);
 });
 
@@ -425,4 +443,22 @@ test('unpackDesign begrenzt Muster und Raster aus fremden Formdateien', () => {
   assert.equal(unpackDesign({ ...packDesign(freshDesign()), cage: { cols: 4, rows: 2, f: [null, 1, 1, 1, 1, 1, 1, 1] } }).cage.f[0], 1);
   assert.equal(unpackDesign({ ...packDesign(freshDesign()), cage: { cols: 4, rows: 2, f: [1] } }).cage, null);
   assert.equal(unpackDesign({ ...packDesign(freshDesign()), cage: null }).cage, null);
+});
+
+test('Erstellen: Zufallsformen bleiben in der Vorschau unter der Ueberhanggrenze', () => {
+  for (const n of [0.4, 0.8]) {
+    for (let s = 1; s <= 400; s++) {
+      const seed = s * 7919 + 3;
+      const D = randomDesign(seed);
+      const pv = previewSurface(spiralParams(D, { nozzle: n }), ctxOf(n), { cols: 96, rows: 120 });
+      let worst = 0;
+      for (let i = 0; i < pv.over.length; i++) worst = Math.max(worst, pv.over[i]);
+      assert.ok(worst <= pv.limit + 3, `Wurf ${seed} Duese ${n}: ${worst.toFixed(1)} Grad bei Grenze ${pv.limit}`);
+    }
+  }
+  for (let s = 1; s <= 12; s++) {
+    const D = randomDesign(s * 7919 + 3);
+    const j = designToJob(D, { nozzle: 0.4, material: 'PLA' });
+    assert.deepEqual(getModel(j.model).build(j.params, ctxOf(0.4)).warnings, [], `Wurf ${s * 7919 + 3}`);
+  }
 });

@@ -11,6 +11,7 @@ import { lampFit, FOOT_RANGE } from './src/lamp-parts.js';
 import { tr, tk, tMsg } from './i18n.js';
 
 const TAU = Math.PI * 2;
+const FINE_PATTERNS = new Set(['knit', 'weave', 'scales', 'bark', 'hammered', 'fuzzy', 'voronoi', 'cluster', 'guilloche']);
 const STORE = 'sliceup.creator', STORE_UI = 'sliceup.creatorUi', STORE_FORMEN = 'sliceup.formen';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -263,15 +264,24 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   }
 
   function previewRes(liveMode) {
-    let cols = 192;
     const mode = modeFor(D.mode, getCtx().nozzle);
+    const k = D.outline === 'polygon' ? Math.round(D.sides) : D.outline === 'flower' || D.outline === 'star' ? Math.round(D.petals) : 0;
+    let cols = D.outline === 'round' ? 256 : 384;
+    let per = 0.6;
     if (!STRAND_MODES.has(mode)) {
-      if (D.pattern !== 'none') cols = clamp(Math.round(D.patternCount * 10), 192, 448);
+      if (D.pattern !== 'none') {
+        const fine = FINE_PATTERNS.has(D.pattern) ? 20 : 12;
+        cols = clamp(Math.round(D.patternCount * fine), cols, 720);
+        per = FINE_PATTERNS.has(D.pattern) ? 0.3 : 0.4;
+        if (!liveMode) cols = clamp(Math.round(TAU * maxRadius(D) / 0.6), cols, 600);
+      }
       if (mode === 'vortex') cols = Math.max(cols, 384);
     }
-    let rows = clamp(Math.round(D.height / (D.pattern !== 'none' ? 0.45 : 0.7)), 60, 420);
-    if (liveMode) { cols = Math.round(cols * 0.55); rows = Math.round(rows * 0.55); }
-    return { cols, rows };
+    let rows = clamp(Math.round(D.height / per), 60, 520);
+    if (liveMode) { cols = Math.round(cols * 0.5); rows = Math.round(rows * 0.5); }
+    if (k >= 2) cols = Math.max(2 * k, Math.round(cols / (2 * k)) * 2 * k);
+    cols += cols % 2;
+    return { cols, rows, follow: true, align: k >= 2 ? k : 0 };
   }
 
   function lookOf() {
@@ -441,7 +451,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   }
   function thumbOf(d, size) {
     const ctx = getCtx();
-    const s = previewSurface(spiralParams(d, { nozzle: ctx.nozzle }), ctx, { cols: 120, rows: 70 });
+    const s = previewSurface(spiralParams(d, { nozzle: ctx.nozzle }), ctx, { cols: 120, rows: 70, follow: true });
     const look = STRAND_MODES.has(d.mode) ? { lattice: d.mode, cells: Math.round(Math.PI * s.width / 9), rowH: 4, strand: 1.4 } : {};
     return renderThumb(viewer, s, { size, color: d.color, look });
   }
@@ -1181,7 +1191,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     saveBtn.addEventListener('click', () => {
       const list = formen();
       let thumb = '';
-      try { thumb = sf ? renderThumb(viewer, previewSurface(spiralParams(D, { nozzle: getCtx().nozzle }), getCtx(), { cols: 120, rows: 70 }), { size: 96, color: D.color, look: lookOf() }) : ''; } catch { }
+      try { thumb = sf ? renderThumb(viewer, previewSurface(spiralParams(D, { nozzle: getCtx().nozzle }), getCtx(), { cols: 120, rows: 70, follow: true }), { size: 96, color: D.color, look: lookOf() }) : ''; } catch { }
       const i = D.formId ? list.findIndex(f => f.id === D.formId) : -1;
       let name = D.name;
       if (i < 0 && list.some(f => f.name === name)) {
