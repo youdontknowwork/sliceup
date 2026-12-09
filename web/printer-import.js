@@ -156,7 +156,7 @@ export function createPrinterImport({ saveFile, onAdded, onRemoved }) {
     ui.close.setAttribute('aria-label', tr('Schliessen'));
     ui.intro.textContent = tr('Dein Drucker fehlt in der Liste? sliceup liest Start, Ende, Düse, Bauraum und Rückzug aus einem G-Code, den dein eigener Slicer für deinen Drucker gemacht hat.');
     ui.s1.textContent = tr('Die Referenzplatte herunterladen. Sie wird nie gedruckt, sie dient nur zum Slicen.');
-    ui.s2.textContent = tr('In deinem Slicer (OrcaSlicer, PrusaSlicer, Cura, ...) Drucker, Düse und Material wählen und die Platte mit deinen normalen Einstellungen slicen. Platte flach lassen, keine Stützen, kein Rand nötig.');
+    ui.s2.textContent = tr('In deinem Slicer (OrcaSlicer, Creality Print, QIDI Studio, PrusaSlicer, Cura, ...) Drucker, Düse und Material wählen und die Platte mit deinen normalen Einstellungen slicen. Platte flach lassen, keine Stützen, kein Rand nötig.');
     ui.s3.textContent = tr('Den G-Code exportieren und hier hochladen. Für eine zweite Düse (zum Beispiel 0.4 und 0.8) einfach nochmals slicen und einlesen, sliceup legt beide unter demselben Drucker ab.');
     ui.plate.textContent = tr('Referenzplatte (STL)');
     ui.upload.textContent = tr('G-Code hochladen');
