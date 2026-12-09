@@ -16,7 +16,8 @@ after(() => { unlinkSync(join(MIRROR, 'src')); rmSync(MIRROR, { recursive: true,
 
 const {
   MODE_VALS, STRAND_MODES, TEMPLATES, freshDesign, randomDesign, designToJob, spiralParams,
-  designShape, packDesign, unpackDesign, History, patternDepthMax, modeFor, holeFor, footFor, SOCKETS, scaleProfile, pointAngle, pointLength, setAngle, profileCurve, growFloorForHole, holeFits, maxRadius, wavePassesFree, waveRowLocked
+  designShape, packDesign, unpackDesign, History, patternDepthMax, modeFor, holeFor, footFor, SOCKETS, scaleProfile, pointAngle, pointLength, setAngle, profileCurve, growFloorForHole, holeFits, maxRadius, wavePassesFree, waveRowLocked,
+  cleanAdv, specialJob, SPECIALS
 } = await import(pathToFileURL(join(MIRROR, 'design.js')).href);
 
 const ctxOf = nozzle => ({ nozzle, material: 'PLA', center: { x: 128, y: 128 } });
@@ -479,4 +480,39 @@ test('Wave 0.4 einfach, Reihe mittel und hoch erst nach Freischalten, gespeicher
     assert.equal(waveRowLocked(U, 0.4), false);
     assert.equal(designToJob(U, { nozzle: 0.4, material: 'PETG' }).params.rowHeight, rowStep > 1 ? +(0.9 * rowStep).toFixed(2) : undefined);
   }
+});
+
+test('Erweitert: adv geht nur in Still Sinus Vortex in die Parameter und wird bereinigt', () => {
+  const D = unpackDesign({ ...TEMPLATES[0], floor: 'lamp', adv: { floorLayers: 99, spokes: 8, lock: true, decals: [{ u: 0, v: 0, width: 10, height: 5, depth: 9, w: 2, h: 2, data: 'AAAAAA==' }, { bad: 1 }] } });
+  assert.deepEqual(Object.keys(D.adv).sort(), ['decals', 'floorLayers', 'lock', 'spokes']);
+  assert.equal(D.adv.floorLayers, 10);
+  assert.equal(D.adv.decals.length, 1);
+  assert.equal(D.adv.decals[0].depth, 2);
+  const p = designToJob(D, { nozzle: 0.4 }).params;
+  assert.equal(p.floorLayers, 10);
+  assert.equal(p.spokes, 8);
+  assert.equal(p.lock, true);
+  assert.equal(p.decals.length, 1);
+  const W = designToJob({ ...D, mode: 'lace' }, { nozzle: 0.4 }).params;
+  for (const k of ['floorLayers', 'spokes', 'lock', 'decals']) assert.equal(k in W, false);
+  assert.equal(cleanAdv({}), null);
+  assert.equal(unpackDesign({ ...TEMPLATES[0], adv: { lock: false } }).adv, undefined);
+});
+
+test('Erweitert: Formen ohne adv geben den gleichen Auftrag wie vorher', () => {
+  for (const t of TEMPLATES) {
+    const a = designToJob(unpackDesign(t), { nozzle: 0.4 });
+    const b = designToJob(unpackDesign({ ...t, adv: null }), { nozzle: 0.4 });
+    assert.deepEqual(a, b);
+    assert.equal('floorLayers' in a.params || 'lock' in a.params || 'decals' in a.params, false);
+  }
+});
+
+test('Spezialdrucke haben ein Modell', () => {
+  for (const [k] of SPECIALS) {
+    const j = specialJob(k);
+    assert.ok(getModel(j.model));
+  }
+  assert.deepEqual(specialJob('fussplatte', { ringRadius: 40, bodyLine: 0.5 }).params, { ringRadius: 40, bodyLine: 0.5 });
+  assert.equal(specialJob('gibtsnicht'), null);
 });

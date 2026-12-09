@@ -237,6 +237,7 @@ function showStats(r) {
   $('save').disabled = !r.ok;
   $('save').textContent = r.ok ? tr('{ext} speichern', { ext: want3mf(s) ? '.gcode.3mf' : '.gcode' }) : tr('Speichern');
   $('saveinfo').textContent = '';
+  $('stl').hidden = !!creator.special;
   legend();
 }
 
@@ -356,7 +357,7 @@ async function saveLamp() {
 function lampFiles() {
   const base = slug(creator.name());
   const D = creator && creator.design;
-  if (!D || D.floor !== 'lamp' || !(D.lampFoot || D.lampDiffuser)) return null;
+  if (!D || creator.special || D.floor !== 'lamp' || !(D.lampFoot || D.lampDiffuser)) return null;
   const { params, strand } = lampParams(D, state.nozzle);
   const fit = lampFit(params, { nozzle: state.nozzle }, { strand });
   if (!fit) return null;
@@ -368,7 +369,7 @@ function lampFiles() {
 
 function stlJob() {
   const D = creator && creator.design;
-  if (!D) return null;
+  if (!D || creator.special) return null;
   const params = spiralParams(D, { nozzle: state.nozzle });
   if (STRAND_MODES.has(modeFor(D.mode, state.nozzle))) Object.assign(params, floorParams(D, state.nozzle));
   return { params, still: modeFor(D.mode, state.nozzle) === 'smooth' };

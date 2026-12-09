@@ -204,6 +204,56 @@ export function floorParams(D, nozzle) {
   return d ? { floor: 'lamp', holeDiameter: d, spokes: 0 } : { floor: 'solid' };
 }
 
+export const FLOOR_LAYERS = [1, 10, 3];
+export const SPOKES_MAX = 24;
+export const LOCK_MIN_HEIGHT = 40;
+export const DECAL_MAX = 6;
+const DECAL_DATA_MAX = 400000;
+function cleanDecal(d) {
+  if (!d || typeof d !== 'object') return null;
+  const w = Math.round(+d.w), h = Math.round(+d.h);
+  if (!(w >= 2 && h >= 2 && w * h <= 160000) || typeof d.data !== 'string' || d.data.length > DECAL_DATA_MAX) return null;
+  const o = {
+    kind: d.kind === 'bild' ? 'bild' : 'text', u: num(d.u, -1, 1, 0), v: num(d.v, 0, 1, 0.5), width: num(d.width, 1, 400, 20), height: num(d.height, 1, 400, 10),
+    depth: num(d.depth, -2, 2, 0.8), repeat: Math.round(num(d.repeat, 1, 24, 1)), w, h, data: d.data
+  };
+  if (o.kind === 'text') o.text = String(d.text || '').slice(0, 40);
+  return o;
+}
+export function cleanAdv(a) {
+  if (!a || typeof a !== 'object') return null;
+  const o = {};
+  if (Number.isFinite(+a.floorLayers) && a.floorLayers != null) o.floorLayers = Math.round(num(a.floorLayers, FLOOR_LAYERS[0], FLOOR_LAYERS[1], FLOOR_LAYERS[2]));
+  if (+a.spokes > 0) o.spokes = Math.round(num(a.spokes, 0, SPOKES_MAX, 0));
+  if (a.lock === true) o.lock = true;
+  if (Array.isArray(a.decals)) { const L = a.decals.map(cleanDecal).filter(Boolean).slice(0, DECAL_MAX); if (L.length) o.decals = L; }
+  return Object.keys(o).length ? o : null;
+}
+export const lockAllowed = (D, nozzle) => !STRAND_MODES.has(modeFor(D.mode, nozzle)) && D.height >= LOCK_MIN_HEIGHT;
+function advParams(D, p, nozzle) {
+  const A = D.adv;
+  if (!A) return;
+  if (A.floorLayers && p.floor !== 'none') p.floorLayers = A.floorLayers;
+  if (A.spokes > 0 && p.floor === 'lamp') p.spokes = A.spokes;
+  if (A.lock && lockAllowed(D, nozzle)) p.lock = true;
+  if (A.decals && A.decals.length) p.decals = A.decals.map(d => ({ u: d.u, v: d.v, width: d.width, height: d.height, depth: d.depth, repeat: d.repeat, w: d.w, h: d.h, data: d.data }));
+}
+
+export const SPECIALS = [
+  ['martini', tk('Martini'), tk('Pin Support Challenge: Teller auf dünnen Stielen'), 'pin-support'],
+  ['ueberhang', tk('Überhang'), tk('Wave Dach, das bis 70 Grad nach aussen geht'), 'ueberhang'],
+  ['meshvase', tk('Mesh Vase'), tk('Wave eckig als fertige Vase'), 'mesh-vase'],
+  ['lacevase', tk('Lace Vase'), tk('Wave rund als fertige Vase'), 'lace-vase'],
+  ['fussplatte', tk('Fussplatte'), tk('Platte zum Drehverschluss, unter Boden einschalten'), 'lamp-plate']
+];
+export function specialJob(key, ring = null) {
+  const s = SPECIALS.find(x => x[0] === key);
+  if (!s) return null;
+  const params = {};
+  if (key === 'fussplatte' && ring) Object.assign(params, ring);
+  return { model: s[3], params, special: key };
+}
+
 export function lampParams(D, nozzle) {
   const strand = STRAND_MODES.has(modeFor(D.mode, nozzle));
   const params = spiralParams(D, { nozzle });
@@ -229,6 +279,7 @@ export function spiralParams(D, { nozzle } = {}) {
     mode, ...floorParams(D, nozzle)
   });
   if (D.wallFoot > 0 && p.floor !== 'none') { p.wallFoot = D.wallFoot; p.wallFootHeight = WALL_FOOT_HEIGHT; }
+  advParams(D, p, nozzle);
   if (Math.abs(D.patternCell - 1) > 1e-3) p.patternPeriod = +(D.patternCell * Math.PI * 2 * maxR / Math.max(1, Math.round(D.patternCount))).toFixed(3);
   modeValues(D, mode, p);
   if (mode === 'swell') { p.swellAmp = swellAutoAmp(D, nozzle); p.speed = sinusSpeed(nozzle); }
@@ -346,6 +397,11 @@ export function unpackDesign(o) {
   D.lampFoot = D.lampFoot === true; D.lampDiffuser = D.lampDiffuser === true;
   D.lampFootHeight = Math.round(num(D.lampFootHeight, 20, 250, 80));
   D.lampDiffuserHeight = Math.round(num(D.lampDiffuserHeight, 0, 1000, 0));
+  D.patternSlant = num(D.patternSlant, -ANGLE_MAX, ANGLE_MAX, 0);
+  D.patternOffset = num(D.patternOffset, -360, 360, 0);
+  for (const k of ['patternBottom', 'patternTop', 'patternFadeIn', 'patternFadeOut']) D[k] = num(D[k], 0, 1000, k === 'patternFadeIn' ? 3 : 0);
+  const A = cleanAdv(D.adv);
+  if (A) D.adv = A; else delete D.adv;
   return D;
 }
 
