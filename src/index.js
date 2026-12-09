@@ -335,10 +335,15 @@ export function generate({ printerProfile, nozzle, material, plate, model, param
     const write = () => writeKlipperGcode({
       header: {
         modelSec: time.pathSec, totalSec: time.totalSec, layerCount: layers.count, filamentLength, filamentVolume,
-        filamentWeight, density: m.density, maxZ: top, model: modelTitle, printer: profile.name || profile.schluessel
+        filamentWeight, density: m.density, maxZ: top, model: modelTitle, printer: profile.name || profile.schluessel,
+        slicer: profile.metadaten?.slicer || null
       },
       start: tpl.start, end: tpl.end, ops, layerCount: layers.count, zOffset: profile.z_offset || 0,
-      flavor: profile.flavor, layerGcode: profile.layer_gcode ?? null, layerStats: profile.layer_stats !== false
+      flavor: profile.flavor, layerGcode: profile.layer_gcode ?? null, layerStats: profile.layer_stats !== false,
+      footer: Array.isArray(profile.metadaten?.fuss) && profile.metadaten.fuss.length ? {
+        lines: profile.metadaten.fuss, tool: profile.metadaten.werkzeug || 0, refMaterial: profile.metadaten.material || null,
+        material: mat, nozzleTemp, firstNozzleTemp: info.firstNozzleTemp, bedTemp
+      } : null
     }).text;
     return deliver(() => {
       const text = write();
