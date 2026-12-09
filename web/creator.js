@@ -1,11 +1,12 @@
-import { previewSurface, vortexOffset } from './src/models/spiral-vase.js';
-import { patternValue, PATTERN_NAMES, profileFunction, TAN_MIN, TAN_MAX } from './src/surface.js';
+import { previewSurface, vortexOffset, lockInfo } from './src/models/spiral-vase.js';
+import { patternValue, PATTERN_NAMES, profileFunction, TAN_MIN, TAN_MAX, packGrid } from './src/surface.js';
 import { BodyView, Handles, rayPlane, silhouetteU, renderThumb } from './preview.js';
 import {
   MODE_CARDS, cardOf, MODE_STEPS, VORTEX_MOTION_LABEL, STRAND_MODES, PATTERN_LABEL, SEEDED, WAVY, PROFILE_PRESETS,
   profileFromPreset, maxRadius, designShape, designToJob, spiralParams, History, packDesign, unpackDesign, swellAutoAmp,
   TEMPLATES, randomDesign, NEW_ID, blankDesign, BLANK_NAME, STRAND_SHAPE_LIMIT, modeAllowed, modeFor, patternDepthMax, patternDepthFor, waveRow, waveRowLocked, wavePasses, wavePassesFree,
-  SOCKETS, WALL_FOOT, holeFits, holeFor, growFloorForHole, footFor, scaleProfile, pointAngle, pointLength, setAngle, ANGLE_MAX, lampParams
+  SOCKETS, WALL_FOOT, holeFits, holeFor, growFloorForHole, footFor, scaleProfile, pointAngle, pointLength, setAngle, ANGLE_MAX, lampParams,
+  MODE_VALS, FLOOR_LAYERS, SPOKES_MAX, LOCK_MIN_HEIGHT, DECAL_MAX, cleanAdv, lockAllowed, SPECIALS, specialJob
 } from './design.js';
 import { lampFit, FOOT_RANGE } from './src/lamp-parts.js';
 import { tr, tk, tMsg } from './i18n.js';
@@ -33,6 +34,34 @@ function el(tag, attrs = {}, kids = []) {
   return e;
 }
 const svg = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
+
+const TEXT_PX = 56, IMG_PX = 128;
+function textGrid(text) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const font = `700 ${TEXT_PX}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+  g.font = font;
+  const pad = Math.round(TEXT_PX * 0.12);
+  const w = Math.max(2, Math.min(1200, Math.ceil(g.measureText(text).width) + 2 * pad)), h = Math.round(TEXT_PX * 1.25);
+  c.width = w; c.height = h;
+  g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#000';
+  g.fillText(text, pad, h / 2);
+  const a = g.getImageData(0, 0, w, h).data, vals = new Float32Array(w * h);
+  for (let i = 0; i < vals.length; i++) vals[i] = a[4 * i + 3] / 255;
+  return { w, h, ...packGrid(w, h, vals) };
+}
+function imageGrid(img) {
+  const k = IMG_PX / Math.max(img.naturalWidth, img.naturalHeight);
+  const w = Math.max(2, Math.round(img.naturalWidth * k)), h = Math.max(2, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, w, h);
+  const a = g.getImageData(0, 0, w, h).data, vals = new Float32Array(w * h);
+  for (let i = 0; i < vals.length; i++) {
+    const lum = (0.299 * a[4 * i] + 0.587 * a[4 * i + 1] + 0.114 * a[4 * i + 2]) / 255;
+    vals[i] = (1 - lum) * a[4 * i + 3] / 255;
+  }
+  return { w, h, ...packGrid(w, h, vals) };
+}
 
 const STEPS = [
   ['form', tk('Form'), svg('0 0 24 24', '<path d="M9 3h6M10 3c0 3-4 5-4 10s2.5 8 6 8 6-3 6-8-4-7-4-10"/>')],
@@ -237,6 +266,8 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   let drag = null, uSil = 0, handlesDirty = true, lastCam = '', holdInfo = false, selPt = -1, bigWrap = null;
   const live = {};
   const painters = {};
+  const openMore = new Set();
+  let special = null;
 
   const clone = d => unpackDesign(packDesign(d));
 
@@ -433,7 +464,33 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       grid.append(el('button', { type: 'button', class: 'tpl large', title: tr(t.name), onclick: () => pick(Object.assign(clone(t), { name: tr(t.name), autoName: t.name })) }, [el('span', { class: 'ti' }, img), el('span', { class: 'tn', text: tr(t.name) })]));
     });
     box.append(grid);
+    const m = more(tr('Erweitert'), 'neu');
+    m.add(sub(tr('Spezialdrucke')), expHint(tr('Eigene Testdrucke mit festen Werten, nicht von der Form abhängig.')));
+    const sg = el('div', { class: 'spec-list' });
+    for (const [k, label, info2] of SPECIALS) sg.append(el('button', { type: 'button', class: 'ghost spec', title: tr(info2), onclick: () => setSpecial(k) }, [el('strong', { text: tr(label) }), el('small', { text: tr(info2) })]));
+    m.add(sg);
+    box.append(m.el);
     queueThumbs();
+  }
+  function lockRing() {
+    if (!(D.adv && D.adv.lock && lockAllowed(D, getCtx().nozzle))) return null;
+    try { return lockInfo(spiralParams(D, { nozzle: getCtx().nozzle }), getCtx()); } catch { return null; }
+  }
+  function setSpecial(k) {
+    special = k;
+    ui.newView = false; ui.gallery = false;
+    render();
+    if (onWave) onWave();
+    clearTimeout(jobTimer);
+    jobTimer = setTimeout(() => onJob(), 50);
+  }
+  function specialView(box) {
+    const s = SPECIALS.find(x => x[0] === special);
+    box.append(el('div', { class: 'ghead' }, [
+      el('button', { type: 'button', class: 'ghost', html: `${svg('0 0 16 16', '<path d="M10 3L5 8l5 5"/>')} ${tr('Zur Form')}`, onclick: () => { special = null; render(); clearTimeout(jobTimer); jobTimer = setTimeout(() => onJob(), 50); } }),
+      el('strong', { text: tr(s[1]) })]));
+    box.append(hint(tr(s[2])), expHint(tr('Spezialdruck mit festen Werten. Die Vorschau zeigt die Bahn, die Form daneben bleibt unverändert.')));
+    if (special === 'fussplatte') box.append(hint(lockRing() ? tr('Passt zum Drehverschluss der aktuellen Form.') : tr('Ohne Drehverschluss an der Form wird die Standardgrösse gedruckt (Kragen 90 mm).')));
   }
   function queueThumbs() {
     if (thumbQueued) return;
@@ -500,9 +557,10 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     fixName();
     buildTop();
     buildSteps();
-    info.hidden = ui.gallery || ui.newView;
+    info.hidden = ui.gallery || ui.newView || !!special;
     content.innerHTML = '';
-    if (ui.newView) newView(content);
+    if (special) { steps.hidden = true; specialView(content); }
+    else if (ui.newView) newView(content);
     else if (ui.gallery) gallery(content);
     else ({ form: stepForm, oberflaeche: stepSurface, druckart: stepMode, boden: stepFloor })[ui.step](content);
     showInfo();
@@ -968,8 +1026,91 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
         s(tr('Tiefe'), 'patternDepth', fuzzy ? 0.04 : 0.1, dMax, fuzzy ? 0.02 : 0.1, 'mm', null, fuzzy ? tr('Fuzzy höchstens {d} mm, sonst entstehen Überhänge', { d: dMax }) : dMax < 3 ? tr('Bei dieser Anzahl höchstens {d} mm, sonst wird das Muster zu spitz für die Linie', { d: dMax }) : undefined),
         s(tr('Anzahl'), 'patternCount', 3, 64, 1));
       if (SEEDED.has(D.pattern)) opts.append(el('div', { class: 'ftools' }, [el('button', { type: 'button', class: 'ghost', html: `${svg('0 0 16 16', '<rect x="2.5" y="2.5" width="11" height="11" rx="3"/><circle cx="6" cy="6" r="1" class="fill"/><circle cx="10" cy="10" r="1" class="fill"/>')} ${tr('neu würfeln')}`, onclick: () => { D.seed = 1 + Math.floor(Math.random() * 999); changed(true); refreshSwatches(); } })]));
+      const H = Math.round(D.height);
+      const m = more(tr('Erweitert'), 'muster');
+      m.add(
+        s(tr('Einblenden unten'), 'patternFadeIn', 0, Math.min(60, H), 1, 'mm', null, tr('Das Muster wächst über diese Höhe weich aus der glatten Wand')),
+        s(tr('Ausblenden oben'), 'patternFadeOut', 0, Math.min(60, H), 1, 'mm', null, tr('Das Muster läuft über diese Höhe weich zur glatten Wand aus')),
+        s(tr('Glatt unten'), 'patternBottom', 0, H, 1, 'mm', null, tr('So hoch bleibt die Wand unten ohne Muster')),
+        s(tr('Glatt oben'), 'patternTop', 0, H, 1, 'mm', null, tr('So hoch bleibt die Wand oben ohne Muster')),
+        s(tr('Schräg'), 'patternSlant', -ANGLE_MAX, ANGLE_MAX, 1, '°', null, tr('Neigt das Muster, ohne die Form zu drehen')),
+        s(tr('Versatz'), 'patternOffset', 0, 360, 1, '°', null, tr('Dreht das Muster um die Form')));
+      opts.append(m.el);
     }
     drawOpts();
+    decalsBox(box);
+  }
+
+  function setAdv(k, v) {
+    const a = cleanAdv({ ...(D.adv || {}), [k]: v });
+    if (a) D.adv = a; else delete D.adv;
+  }
+  function decalsBox(box) {
+    const m = more(tr('Text und Bild'), 'decals');
+    const list = el('div', { class: 'decals' });
+    const msg = el('p', { class: 'hint' });
+    m.add(expHint(tr('Schrift und Bilder als Relief in der Wand, am Drucker noch kaum getestet. Dunkle Bildstellen stehen vor.')), list);
+    const txt = el('input', { type: 'text', maxlength: 40, placeholder: tr('Text'), 'aria-label': tr('Text'), spellcheck: 'false' });
+    const addText = el('button', { type: 'button', class: 'ghost', text: tr('Text dazu') });
+    const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
+    const addImg = el('button', { type: 'button', class: 'ghost', text: tr('Bild laden'), onclick: () => file.click() });
+    m.add(el('div', { class: 'ftools decal-add' }, [txt, addText]), el('div', { class: 'ftools' }, [addImg, file]), msg);
+    const decals = () => (D.adv && D.adv.decals) || [];
+    const full = () => decals().length >= DECAL_MAX;
+    function push(d) {
+      if (full()) { msg.textContent = tr('Höchstens {n} Elemente.', { n: DECAL_MAX }); return; }
+      setAdv('decals', [...decals(), d]);
+      msg.textContent = '';
+      changed(true); draw();
+    }
+    addText.addEventListener('click', () => {
+      const t = txt.value.trim();
+      if (!t) return;
+      const g = textGrid(t), hMm = 10;
+      push({ kind: 'text', text: t, u: 0, v: 0.5, height: hMm, width: +(hMm * g.w / g.h).toFixed(2), depth: 0.8, repeat: 1, ...g });
+      txt.value = '';
+    });
+    txt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addText.click(); } });
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      const url = URL.createObjectURL(f), img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        try {
+          const g = imageGrid(img), wMm = 30;
+          push({ kind: 'bild', u: 0, v: 0.5, width: wMm, height: +(wMm * g.h / g.w).toFixed(2), depth: 0.8, repeat: 1, ...g });
+        } catch (e) { msg.textContent = tr('Bild lässt sich nicht lesen.'); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); msg.textContent = tr('Bild lässt sich nicht lesen.'); };
+      img.src = url;
+    });
+    function edit(i, patch, fin) {
+      const L = decals().map((d, j) => (j === i ? { ...d, ...patch } : d));
+      setAdv('decals', L);
+      changed(fin);
+    }
+    function draw() {
+      list.innerHTML = '';
+      decals().forEach((d, i) => {
+        const ratio = d.width / d.height;
+        const head = el('div', { class: 'decal-head' }, [
+          el('strong', { text: d.kind === 'text' ? `„${d.text}“` : tr('Bild {n}', { n: i + 1 }) }),
+          el('button', { type: 'button', class: 'del', title: tr('Entfernen'), 'aria-label': tr('Entfernen'), html: svg('0 0 16 16', '<path d="M4 4l8 8M12 4l-8 8"/>'), onclick: () => { setAdv('decals', decals().filter((_, j) => j !== i)); changed(true); draw(); } })]);
+        const sz = d.kind === 'text'
+          ? slider({ label: tr('Schrifthöhe'), value: d.height, min: 3, max: Math.max(4, Math.min(80, Math.round(D.height))), step: 0.5, unit: 'mm', on: (v, fin) => edit(i, { height: v, width: +(v * ratio).toFixed(2) }, fin) })
+          : slider({ label: tr('Breite'), value: d.width, min: 5, max: 150, step: 1, unit: 'mm', on: (v, fin) => edit(i, { width: v, height: +(v / ratio).toFixed(2) }, fin) });
+        list.append(el('div', { class: 'decal' }, [head, sz,
+          slider({ label: tr('Höhe'), value: Math.round(d.v * 100), min: 0, max: 100, step: 1, unit: '%', on: (v, fin) => edit(i, { v: +(v / 100).toFixed(3) }, fin) }),
+          slider({ label: tr('Winkel'), value: Math.round((((d.u % 1) + 1) % 1) * 360), min: 0, max: 359, step: 1, unit: '°', on: (v, fin) => edit(i, { u: +(v / 360).toFixed(4) }, fin) }),
+          slider({ label: tr('Tiefe'), value: d.depth, min: -1.5, max: 1.5, step: 0.1, unit: 'mm', title: tr('Plus steht vor, minus ist vertieft'), on: (v, fin) => edit(i, { depth: v }, fin) }),
+          slider({ label: tr('Rundum'), value: d.repeat, min: 1, max: 12, step: 1, unit: '×', on: (v, fin) => edit(i, { repeat: v }, fin) })]));
+      });
+      addText.disabled = addImg.disabled = full();
+    }
+    draw();
+    box.append(m.el);
   }
 
   function stepMode(box) {
@@ -1010,7 +1151,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       const def = k === 'passes' ? wavePasses({ modeVals: {} }, mode, getCtx().nozzle) : def0;
       const cur = D.modeVals[k] ?? def;
       const hit = list.find(([v]) => Math.abs(v - cur) < 1e-6);
-      return labeled(tr(label), chips(list.map(([v, nm]) => [String(v), tr(nm)]), hit ? String(hit[0]) : String(def), v => { D.modeVals[k] = +v; changed(true); drawOpts(); }, 'chips seg'));
+      return labeled(tr(label), chips(list.map(([v, nm]) => [String(v), tr(nm)]), hit ? String(hit[0]) : '', v => { D.modeVals[k] = +v; changed(true); drawOpts(); }, 'chips seg'));
     };
     function lockedRow(mode) {
       const [, label, list] = MODE_STEPS[mode].find(x => x[0] === 'rowStep');
@@ -1057,12 +1198,22 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
         if (wavePassesFree(n)) opts.append(stepChips('passes', mode));
       }
       if (D.mode !== mode && D.mode !== 'mesh') opts.append(hint(tr('{name} gibt es nur mit der 0.4 Düse.', { name: MODE_INFO[D.mode][0] })));
+      if (MODE_VALS[mode]) {
+        const m = more(tr('Erweitert'), 'druckart');
+        m.add(expHint(tr('Freie Werte zwischen den Stufen sind am Drucker nicht getestet.')));
+        for (const [k, label, lo, hi, step, def, unit] of MODE_VALS[mode]) {
+          m.add(slider({ label: tr(label), value: D.modeVals[k] ?? def, min: lo, max: hi, step, unit, on: (v, fin) => { D.modeVals[k] = v; changed(fin); if (fin) drawOpts(); } }));
+        }
+        opts.append(m.el);
+      }
     }
     drawOpts();
   }
   function labeled(text, node) { return el('div', { class: 'lrow' }, [el('span', { class: 'llab', text }), node]); }
-  function more(label) {
+  function expHint(text) { return el('p', { class: 'hint exp', text: `${tr('Experimentell')}: ${text}` }); }
+  function more(label, key = null) {
     const d = el('details', { class: 'more-vals' }, el('summary', { text: label }));
+    if (key) { d.open = openMore.has(key); d.addEventListener('toggle', () => { if (d.open) openMore.add(key); else openMore.delete(key); }); }
     let n = 0;
     return { el: d, add(...rows) { for (const r of rows) if (r) { d.append(r); n++; } }, count: () => n };
   }
@@ -1152,7 +1303,8 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
       const strand = STRAND_MODES.has(modeFor(D.mode, n));
       const fits = SOCKETS.map(([, d]) => holeFits(D, d, n));
       const fit = D.floor === 'lamp' ? lampFitFor(D, n) : null;
-      const key = JSON.stringify([D.floor, D.holeDiameter, D.wallFoot, strand, fits, footFor(D, n), fit && fit.key, D.lampFoot, D.lampFootHeight, D.lampDiffuser, D.lampDiffuserHeight]);
+      const A = D.adv || {};
+      const key = JSON.stringify([D.floor, D.holeDiameter, D.wallFoot, strand, fits, footFor(D, n), fit && fit.key, D.lampFoot, D.lampFootHeight, D.lampDiffuser, D.lampDiffuserHeight, A.floorLayers, A.spokes, A.lock, lockAllowed(D, n), Math.round(D.height)]);
       if (key === last) return;
       last = key;
       opts.innerHTML = '';
@@ -1175,6 +1327,19 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
         if (f < (D.wallFoot || 0) && (!strand || !f)) opts.append(hint(f ? tr('Neben dem Loch ist Platz für {n} Linien Verstärkung.', { n: f }) : tr('Neben dem Loch ist kein Platz für die Verstärkung, sie entfällt.')));
       }
       if (fit) lampOpts(opts, fit);
+      if (!strand) floorAdv(opts, n);
+    }
+    function floorAdv(box, n) {
+      const A = D.adv || {};
+      const m = more(tr('Erweitert'), 'boden');
+      m.add(expHint(tr('Diese Einstellungen sind am Drucker nur teilweise getestet.')));
+      if (D.floor !== 'none') m.add(slider({ label: tr('Bodenlagen'), value: A.floorLayers ?? FLOOR_LAYERS[2], min: FLOOR_LAYERS[0], max: FLOOR_LAYERS[1], step: 1, on: (v, fin) => { if (!fin) return; setAdv('floorLayers', v === FLOOR_LAYERS[2] ? null : v); changed(true); } }));
+      if (D.floor === 'lamp' && holeFor(D, n)) m.add(slider({ label: tr('Speichen'), value: A.spokes || 0, min: 0, max: SPOKES_MAX, step: 1, title: tr('Stege von der Wand zum Loch statt vollem Boden, 0 heisst aus'), on: (v, fin) => { if (!fin) return; setAdv('spokes', v || null); changed(true); } }));
+      const okLock = lockAllowed(D, n);
+      if (okLock) m.add(toggle(tr('Drehverschluss oben'), !!A.lock, on => { setAdv('lock', on || null); changed(true); }, tr('Kragen mit vier Kanälen am oberen Rand, passend zur Fussplatte. Die Form wird kopfüber als Lampenfuss gedruckt.')));
+      if (!okLock) m.add(hint(tr('Der Drehverschluss braucht mindestens {h} mm Höhe.', { h: LOCK_MIN_HEIGHT })));
+      else if (A.lock) m.add(el('div', { class: 'ftools' }, [el('button', { type: 'button', class: 'ghost', text: tr('Passende Fussplatte drucken'), onclick: () => setSpecial('fussplatte') })]));
+      box.append(m.el);
     }
     function quiet() {
       if (hist.commit(D)) updateUndo();
@@ -1468,9 +1633,10 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   queueThumbs();
 
   return {
-    job: () => designToJob(D, { nozzle: getCtx().nozzle, material: getCtx().material, printer: getCtx().printer }),
+    job: () => (special ? specialJob(special, special === 'fussplatte' ? lockRing() : null) : designToJob(D, { nozzle: getCtx().nozzle, material: getCtx().material, printer: getCtx().printer })),
     get design() { return D; },
-    name: () => D.name,
+    get special() { return special; },
+    name: () => (special ? tr(SPECIALS.find(x => x[0] === special)[1]) : D.name),
     color: () => D.color,
     setColor(hexc) { D.color = hexc; body.setFilament(hexc); changed(true); if (ui.step === 'oberflaeche' && !ui.gallery && !ui.newView) render(); },
     refresh({ frame = false } = {}) {
