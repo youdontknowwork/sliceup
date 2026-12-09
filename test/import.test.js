@@ -208,3 +208,77 @@ test('Import: ZIP Eintrag wird beim Entpacken begrenzt und Offsets geprueft', as
   dv.setUint32(eocd + 16, bad.length + 100, true);
   assert.throws(() => readZip(bad), /beschaedigt/);
 });
+
+const qidi = `; HEADER_BLOCK_START
+; QIDIStudio 02.04.01.11
+; total layer number: 2
+; max_z_height: 0.40
+; HEADER_BLOCK_END
+
+; EXECUTABLE_BLOCK_START
+EXCLUDE_OBJECT_DEFINE NAME=teil CENTER=150,150 POLYGON=[[140,140],[160,140],[160,160]]
+M73 P0 R4
+; FEATURE: Custom
+PRINT_START BED=60 HOTEND=220 CHAMBER=0 EXTRUDER=0
+SET_PRINT_STATS_INFO TOTAL_LAYER=2
+M140 S60
+M104 S220
+G1 X120 E5 F3000
+; MACHINE_START_GCODE_END
+M106 P3 S255
+G90
+M83
+; CHANGE_LAYER
+; Z_HEIGHT: 0.2
+; LAYER_HEIGHT: 0.2
+G1 X150 Y150 E1 F1200
+SET_PRINT_STATS_INFO CURRENT_LAYER=2
+; CHANGE_LAYER
+; Z_HEIGHT: 0.4
+; LAYER_HEIGHT: 0.2
+G1 X160 Y150 E1
+M106 S0
+; FEATURE: Custom
+; MACHINE_END_GCODE_START
+; Filament-specific end gcode
+M141 S0
+M140 S0
+G1 E-3 F1800
+G0 Z3.4 F600
+G0 Y290 F12000
+M104 S0
+M73 P100 R0
+; EXECUTABLE_BLOCK_END
+
+; CONFIG_BLOCK_START
+; filament_type = PLA
+; gcode_flavor = klipper
+; layer_change_gcode = {if timelapse_type == 1}\\nG1 E-[retraction_length] F1800\\nMOVE_TO_TRASH\\nTIMELAPSE_TAKE_FRAME\\n{elsif timelapse_type == 0}\\nTIMELAPSE_TAKE_FRAME\\n{endif}\\nG92 E0\\nSET_PRINT_STATS_INFO CURRENT_LAYER={layer_num + 1}
+; nozzle_diameter = 0.4
+; nozzle_temperature = 220
+; nozzle_temperature_initial_layer = 220
+; hot_plate_temp = 60
+; printable_area = 0x0,320x0,320x320,0x320,0x0
+; printable_height = 300
+; printer_model = X-Plus 5
+; printer_settings_id = X-Plus 5 0.4 nozzle
+; retraction_length = 0.8
+; CONFIG_BLOCK_END
+`;
+
+test('Import: QIDI Studio (Schichtmarke ; CHANGE_LAYER) und bedingter Schichtwechsel', () => {
+  const { profile: p, found, warnings } = importPrinterGcode(qidi);
+  assert.equal(found.generator, 'QIDIStudio 02.04.01.11');
+  assert.equal(p.flavor, 'klipper');
+  assert.equal(p.name, 'X-Plus 5');
+  assert.deepEqual(p.bauraum, { x: 320, y: 320, z: 300 });
+  assert.equal(p.layer_gcode, 'SET_PRINT_STATS_INFO CURRENT_LAYER={LAYER}');
+  assert.ok(warnings.some(w => /MOVE_TO_TRASH/.test(w)));
+  assert.match(p.gcode['0.4'].PLA.start, /^PRINT_START BED=\[BED_TEMP\] HOTEND=\[NOZZLE_TEMP\] CHAMBER=0 EXTRUDER=0$/m);
+  assert.match(p.gcode['0.4'].PLA.end, /^G0 Z\[Z_PARK\] F600$/m);
+  assert.match(p.gcode['0.4'].PLA.end, /^M104 S0$/m);
+  const r = generate({ printerProfile: p, nozzle: 0.4, material: 'PLA', model: 'mesh-vase', params: { height: 6 } });
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.doesNotMatch(r.gcode, /MOVE_TO_TRASH|TIMELAPSE_TAKE_FRAME/);
+  assert.match(r.gcode, /^SET_PRINT_STATS_INFO CURRENT_LAYER=2$/m);
+});

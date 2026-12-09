@@ -320,7 +320,7 @@ async function save() {
       ? (bambu ? tr('{file} liegt im Zip. Entpacken und in Bambu Studio ziehen.', { file }) : tr('{file} liegt im Zip. Entpacken und an den Drucker schicken.', { file }))
       : saveFailCode
         ? tr('Download über den Browser gestartet. Kommt keine Datei, die Seite neu laden.')
-        : file.endsWith('.3mf') ? tr('Gespeichert: {file}. Die Datei direkt in Bambu Studio ziehen, nicht entpacken.', { file }) : tr('Gespeichert: {file}. Kommt keine Datei, die Download Leiste des Browsers prüfen.', { file });
+        : file.endsWith('.3mf') ? tr('Gespeichert: {file}. Die Datei direkt in Bambu Studio ziehen, nicht entpacken.', { file }) : tr('Gespeichert: {file}. Fertiger G-Code: nicht im Slicer öffnen, sondern direkt an den Drucker schicken (Weboberfläche über die IP Adresse des Druckers, USB Stick oder im Slicer unter Gerät hochladen). Kommt keine Datei, die Download Leiste des Browsers prüfen.', { file });
     lampButton();
   } catch (e) {
     $('saveinfo').textContent = saveErrorText(e);
