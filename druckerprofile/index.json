@@ -195,5 +195,19 @@
   ],
   "config_block": false,
   "herkunft": "eigen"
+ },
+ {
+  "schluessel": "SNAPMAKER_U1",
+  "name": "Snapmaker U1",
+  "hersteller": "SNAPMAKER",
+  "duesen": [
+   0.4
+  ],
+  "materialien": [
+   "PLA",
+   "PETG"
+  ],
+  "config_block": false,
+  "herkunft": "eigen"
  }
 ]

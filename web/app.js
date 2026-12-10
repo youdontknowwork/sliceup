@@ -30,7 +30,8 @@ const PRINTERS = [
   { key: 'H2S', label: 'Bambu H2S', short: 'h2s', nozzles: [0.4, 0.8], materials: ['PLA', 'PETG'], untested: true, enclosed: true },
   { key: 'BAMBU_H2D', label: tk('Bambu H2D rechte Düse'), short: 'h2d_rechts', nozzles: [0.4, 0.8], materials: ['PLA', 'PETG'], untested: true, enclosed: true },
   { key: 'BAMBU_H2C', label: tk('Bambu H2C rechte Düse'), short: 'h2c_rechts', nozzles: [0.4, 0.8], materials: ['PLA', 'PETG'], untested: true, enclosed: true },
-  { key: 'RATRIG_VC4_500', label: 'RatRig V-Core 4', short: 'ratrig', nozzles: [2.4], materials: ['PLA'] }
+  { key: 'RATRIG_VC4_500', label: 'RatRig V-Core 4', short: 'ratrig', nozzles: [2.4], materials: ['PLA'] },
+  { key: 'SNAPMAKER_U1', label: 'Snapmaker U1', short: 'snapmaker_u1', nozzles: [0.4], materials: ['PLA', 'PETG'], untested: true, flavor: 'klipper', source: 'Snapmaker Orca' }
 ];
 const BUILTIN = PRINTERS.length;
 const MATERIALS = [['PLA', 'PLA'], ['PETG', 'PETG'], ['ASA', 'ASA Beta']];
@@ -210,15 +211,15 @@ function printNotes(s) {
   const out = [];
   const wave = s.model === 'lace-vase';
   const pr = PRINTERS.find(p => p.key === s.printer);
-  if (pr && pr.untested) out.push(tr('Dieses Druckerprofil ist noch nie gedruckt worden. Start und Ende stammen aus Bambu Studio, die Bahn aus sliceup. Den ersten Druck klein halten und beim Start dabeibleiben.'));
+  if (pr && pr.untested) out.push(pr.source ? tr('Dieses Druckerprofil ist noch nie gedruckt worden. Start und Ende stammen aus {src}, die Bahn aus sliceup. Den ersten Druck klein halten und beim Start dabeibleiben.', { src: pr.source }) : tr('Dieses Druckerprofil ist noch nie gedruckt worden. Start und Ende stammen aus Bambu Studio, die Bahn aus sliceup. Den ersten Druck klein halten und beim Start dabeibleiben.'));
   if (pr && pr.enclosed && wave && s.material === 'PLA') out.push(tr('Geschlossener Drucker: bei PLA die Tür offen lassen und den Deckel abnehmen, sonst wird die Kammer für Wave zu warm.'));
   if (s.material === 'ASA') out.push(tr('ASA: Tür und Deckel schliessen und die Kammer vorheizen lassen, sie wird etwa 50 Grad warm. Bisher nur mit Wave und Düse 0.8 gedruckt.'));
   if (wave && (s.printer === 'BAMBU_X2D' || s.printer === 'BAMBU_X2DR') && s.material === 'PLA' && s.bbox && Math.max(s.bbox.maxX - s.bbox.minX, s.bbox.maxY - s.bbox.minY) > 200) out.push(tr('Am X2D kommt die Seitenluft hinten schwächer an. Sehr breite Wave Formen zuerst klein testen.'));
   if (wave) out.push(tr('Wave am Drucker auf 100 % lassen. Schneller wird die Wand flach.'));
   if (pr && pr.custom) out.push(tr('Eigenes Druckerprofil aus deinem G-Code. sliceup hat damit noch nie gedruckt: den ersten Druck klein halten und beim Start dabeibleiben.'));
-  if (pr && pr.custom && pr.flavor === 'klipper') out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Bei Wave im Abschnitt [extruder] einen grösseren Wert setzen.'));
+  if (pr && pr.flavor === 'klipper') out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Bei Wave im Abschnitt [extruder] einen grösseren Wert setzen.'));
   if (pr && /^RATRIG/.test(pr.key)) out.push(tr('Klipper bricht dicke Stränge ab, wenn max_extrude_cross_section in der printer.cfg klein ist. Für die 2.4 Düse im Abschnitt [extruder] max_extrude_cross_section: 50 setzen.'));
-  if (pr && !/^RATRIG/.test(pr.key) && !pr.custom && state.detection === false) out.push(tr('Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.'));
+  if (pr && isBambuKey(pr.key) && state.detection === false) out.push(tr('Bambu Überwachungen sind aus: der Druck läuft ohne Spaghetti Erkennung, Filamentende und Verstopfungsschutz.'));
   return out;
 }
 

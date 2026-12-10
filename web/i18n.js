@@ -156,6 +156,7 @@ const EN = {
   'Bambu X2D rechte Düse': 'Bambu X2D right nozzle',
   'Bambu H2D rechte Düse': 'Bambu H2D right nozzle',
   'Bambu H2C rechte Düse': 'Bambu H2C right nozzle',
+  'Dieses Druckerprofil ist noch nie gedruckt worden. Start und Ende stammen aus {src}, die Bahn aus sliceup. Den ersten Druck klein halten und beim Start dabeibleiben.': 'This printer profile has never been printed. Start and end code come from {src}, the path from sliceup. Keep the first print small and stay with the printer at the start.',
   'Dieses Druckerprofil ist noch nie gedruckt worden. Start und Ende stammen aus Bambu Studio, die Bahn aus sliceup. Den ersten Druck klein halten und beim Start dabeibleiben.': 'This printer profile has never been printed. Start and end code come from Bambu Studio, the path from sliceup. Keep the first print small and stay with the printer at the start.',
   'Geschlossener Drucker: bei PLA die Tür offen lassen und den Deckel abnehmen, sonst wird die Kammer für Wave zu warm.': 'Enclosed printer: with PLA leave the door open and take the lid off, otherwise the chamber gets too warm for Wave.',
   'Filamentfarbe': 'Filament color',

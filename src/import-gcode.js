@@ -192,10 +192,11 @@ function convertLayerGcode(tpl) {
     if (inside) { if (l.split(';')[0].trim()) dropped.push(l.trim()); continue; }
     l = l.replace(/\{\s*layer_num\s*\+\s*1\s*\}|\[\s*layer_num\s*\+\s*1\s*\]/g, '{LAYER}')
       .replace(/\{\s*layer_num\s*\}|\[\s*layer_num\s*\]/g, '{LAYER0}')
-      .replace(/\{\s*layer_z\s*\}|\[\s*layer_z\s*\]/g, '{Z}');
+      .replace(/\{\s*layer_z\s*\}|\[\s*layer_z\s*\]/g, '{Z}')
+      .replace(/\{\s*total_layer_count\s*\}|\[\s*total_layer_count\s*\]/g, '{LAYERS}');
     const code = l.split(';')[0].trim();
     if (!code || /^G92\s+E0$/i.test(code)) continue;
-    if (/[{}[\]]/.test(code.replace(/\{(LAYER|LAYER0|Z)\}/g, ''))) { dropped.push(l.trim()); continue; }
+    if (/[{}[\]]/.test(code.replace(/\{(LAYER|LAYER0|LAYERS|Z)\}/g, ''))) { dropped.push(l.trim()); continue; }
     lines.push(l.replace(/\s+$/, ''));
   }
   return { text: lines.join('\n'), dropped };
