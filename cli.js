@@ -248,9 +248,9 @@ export function make3mf(result, { otherNozzle = null, color } = {}) {
   const view = size => encodePNG(size, size, renderPathView(result.segments, { size }), { deflate });
   const plate = view(512);
   const images = { plate, small: view(128), top: plate };
-  if (shell) return buildShell3mf({ gcode: result.gcode, stats: result.stats, template, images, deflate });
-  if (a1m) return buildA1mini3mf({ gcode: result.gcode, stats: result.stats, template, images, deflate });
-  return buildX2D3mf({ gcode: result.gcode, stats: result.stats, template, images, deflate, otherNozzle, ...(color ? { color } : {}) });
+  if (shell) return buildShell3mf({ gcode: result.gcode, stats: result.stats, template, images, deflate, color });
+  if (a1m) return buildA1mini3mf({ gcode: result.gcode, stats: result.stats, template, images, deflate, color });
+  return buildX2D3mf({ gcode: result.gcode, stats: result.stats, template, images, deflate, otherNozzle, color });
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

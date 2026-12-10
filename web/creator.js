@@ -261,7 +261,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   delete ui.cageRow; delete ui.cageV3;
   ui.step = 'form';
   if (!['seite', 'grundriss'].includes(ui.formSub)) ui.formSub = 'seite';
-  let active = false, view = 'form', sf = null, shape = null, shapeKey = '', previewErr = null, fitted = false;
+  let active = false, view = 'form', sf = null, shape = null, shapeKey = '', previewErr = null, fitted = false, fitOrig = null, fitNote = null;
   let jobTimer = 0, saveTimer = 0, rafPending = 0, liveWanted = false;
   let drag = null, uSil = 0, handlesDirty = true, lastCam = '', holdInfo = false, selPt = -1, bigWrap = null;
   const live = {};
@@ -278,6 +278,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   }
   function changed(final = true) {
     handlesDirty = true;
+    if (final) { fitOrig = null; fitNote = null; }
     schedulePreview(!final);
     for (const f of Object.values(painters)) f();
     if (final) {
@@ -355,8 +356,10 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     if (!bed || !sf) return false;
     const fr = Math.min(1, bed.width / Math.max(1, sf.width)), fz = Math.min(1, bed.height / Math.max(1, D.height));
     if (fr > 0.999 && fz > 0.999) return false;
+    if (!fitOrig) fitOrig = { profile: D.profile.map(p => [...p]), height: D.height, w: Math.round(sf.width), h: Math.round(D.height) };
     D.profile = scaleProfile(D.profile, fr > 0.999 ? 1 : fr, fz > 0.999 ? 1 : fz);
     D.height = D.profile[D.profile.length - 1][1];
+    fitNote = { name: bed.name || '', w: fitOrig.w, h: fitOrig.h };
     shape = null; fitted = true; handlesDirty = true;
     hist.commit(D); updateUndo();
     store.set(STORE, packDesign(D));
@@ -382,7 +385,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     const knit = D.mode === 'vortex';
     const cls = strand ? (ang > 55 ? 'warn' : 'ok') : knit ? (ang > 72 ? 'warn' : 'ok') : ang > lim + 6 ? (bad / Math.max(1, n) > 0.002 ? 'err' : 'warn') : ang > lim + 1 ? 'warn' : 'ok';
     if (cls !== 'ok') box.append(el('span', { class: `tag ${cls}`, title: tr('Grösste Neigung der Wand gegen die Senkrechte. Rot im Modell = steiler als der Überhangschutz.'), text: tr('zu steil: {a}°', { a: ang }) }));
-    if (fitted) box.append(el('span', { class: 'tag warn', title: tr('Die Form war grösser als der Drucker und wurde verkleinert.'), text: tr('an Drucker angepasst') }));
+    if (fitNote) box.append(el('span', { class: 'tag warn', title: tr('Die Form war grösser als der Drucker und wurde verkleinert. Mit einem grösseren Drucker kommt die alte Grösse zurück, solange du die Form nicht änderst.'), text: tr('an Drucker angepasst, vorher {w} × {h} mm', { w: fitNote.w, h: fitNote.h }) }));
   }
 
   function updateUndo() {
@@ -392,7 +395,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
   }
   function applyDesign(nd, { frame = false, resetHistory = false } = {}) {
     D = nd;
-    shape = null; fitted = false; selPt = -1;
+    shape = null; fitted = false; fitOrig = null; fitNote = null; selPt = -1;
     if (resetHistory) hist.reset(D); else hist.commit(D);
     render();
     updatePreview(false);
@@ -401,8 +404,8 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     jobTimer = setTimeout(() => onJob(), 200);
     store.set(STORE, packDesign(D));
   }
-  function undo() { const d = hist.back(D); if (d) { D = d; shape = null; render(); updatePreview(false); updateUndo(); clearTimeout(jobTimer); jobTimer = setTimeout(() => onJob(), 300); store.set(STORE, packDesign(D)); } }
-  function redo() { const d = hist.forward(); if (d) { D = d; shape = null; render(); updatePreview(false); updateUndo(); clearTimeout(jobTimer); jobTimer = setTimeout(() => onJob(), 300); store.set(STORE, packDesign(D)); } }
+  function undo() { const d = hist.back(D); if (d) { D = d; fitOrig = null; fitNote = null; shape = null; render(); updatePreview(false); updateUndo(); clearTimeout(jobTimer); jobTimer = setTimeout(() => onJob(), 300); store.set(STORE, packDesign(D)); } }
+  function redo() { const d = hist.forward(); if (d) { D = d; fitOrig = null; fitNote = null; shape = null; render(); updatePreview(false); updateUndo(); clearTimeout(jobTimer); jobTimer = setTimeout(() => onJob(), 300); store.set(STORE, packDesign(D)); } }
   window.addEventListener('resize', () => { if (bigWrap && bigWrap.fit) bigWrap.fit(); });
   window.addEventListener('keydown', e => {
     if (!active) return;
@@ -1640,7 +1643,15 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     color: () => D.color,
     setColor(hexc) { D.color = hexc; body.setFilament(hexc); changed(true); if (ui.step === 'oberflaeche' && !ui.gallery && !ui.newView) render(); },
     refresh({ frame = false } = {}) {
+      if (fitOrig) { D.profile = fitOrig.profile.map(p => [...p]); D.height = fitOrig.height; shape = null; }
       updatePreview(false);
+      if (fitOrig && !fitted) {
+        fitOrig = null; fitNote = null;
+        if (hist.commit(D)) updateUndo();
+        store.set(STORE, packDesign(D));
+        if (painters.sizes) painters.sizes();
+        showInfo();
+      }
       if (frame) frameBody();
       if (ui.step === 'druckart') render();
     },

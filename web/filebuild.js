@@ -39,7 +39,7 @@ async function loadTemplate(kind) {
   return templates[kind];
 }
 
-export async function makeFile(r, { kind = 'gcode', rightNozzle = null } = {}) {
+export async function makeFile(r, { kind = 'gcode', rightNozzle = null, color = null } = {}) {
   if (!r || !r.ok) throw new Error('keine fertige Bahn');
   if (r.gcode == null && r.finish) {
     const f = r.finish();
@@ -50,9 +50,9 @@ export async function makeFile(r, { kind = 'gcode', rightNozzle = null } = {}) {
   const tpl = await loadTemplate(kind);
   const [plate, small] = await Promise.all([png(r.segments, 512), png(r.segments, 128)]);
   const images = { plate, small, top: plate };
-  if (SHELL_3MF_KINDS.includes(kind)) return packZip(shell3mfEntries({ gcode: r.gcode, stats: r.stats, template: tpl, images }));
-  if (kind === 'a1mini' || kind === 'a1' || kind === 'a2l') return packZip(a1mini3mfEntries({ gcode: r.gcode, stats: r.stats, template: tpl, images }));
-  return packZip(x2d3mfEntries({ gcode: r.gcode, stats: r.stats, template: tpl, images, otherNozzle: rightNozzle }));
+  if (SHELL_3MF_KINDS.includes(kind)) return packZip(shell3mfEntries({ gcode: r.gcode, stats: r.stats, template: tpl, images, color }));
+  if (kind === 'a1mini' || kind === 'a1' || kind === 'a2l') return packZip(a1mini3mfEntries({ gcode: r.gcode, stats: r.stats, template: tpl, images, color }));
+  return packZip(x2d3mfEntries({ gcode: r.gcode, stats: r.stats, template: tpl, images, otherNozzle: rightNozzle, color }));
 }
 
 export function zipPacked(entries) { return packZip(entries); }

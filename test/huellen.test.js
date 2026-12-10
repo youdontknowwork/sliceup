@@ -39,7 +39,7 @@ test('Huelle uebernimmt Einstellungen unveraendert und traegt nur Bahn und Menge
       const r = run(printer, nozzle, material);
       assert.equal(r.ok, true, `${printer} ${nozzle} ${material}`);
       const t = template(kind);
-      const files = Object.fromEntries(shell3mfEntries({ gcode: r.gcode, stats: r.stats, template: t, images }).map(e => [e.name, e.data]));
+      const files = Object.fromEntries(shell3mfEntries({ gcode: r.gcode, stats: r.stats, template: t, images, color: '#4f8cf0' }).map(e => [e.name, e.data]));
       assert.equal(files.varianten, undefined);
       assert.equal(str(files['Metadata/plate_1.gcode.md5']), md5Hex(toBytes(r.gcode)));
       const ps = JSON.parse(str(files['Metadata/project_settings.config']));
@@ -47,7 +47,9 @@ test('Huelle uebernimmt Einstellungen unveraendert und traegt nur Bahn und Menge
       const v = t.varianten[`${nozzle.toFixed(1)} ${material}`];
       for (const k of v.settings.del) delete want[k];
       Object.assign(want, v.settings.set);
+      want.filament_colour[0] = '#4F8CF0';
       assert.deepEqual(ps, want);
+      assert.equal(ps.curr_bed_type, r.stats.plate);
       assert.equal(ps.filament_type[0], material);
       assert.equal(Number(ps.nozzle_diameter[0]), nozzle);
       const si = str(files['Metadata/slice_info.config']);
@@ -59,6 +61,8 @@ test('Huelle uebernimmt Einstellungen unveraendert und traegt nur Bahn und Menge
       assert.match(si, right ? /key="filament_maps" value="2"/ : /key="filament_maps" value="1"/);
       assert.match(str(files['Metadata/model_settings.config']), right ? /key="filament_maps" value="2"/ : /key="filament_maps" value="1"/);
       const pj = JSON.parse(str(files['Metadata/plate_1.json']));
+      assert.deepEqual(pj.filament_colors, ['#4F8CF0']);
+      assert.match(si, /<filament id="1"[^\n]* color="#4F8CF0"/);
       assert.deepEqual(pj.bbox_all, [r.stats.bbox.minX, r.stats.bbox.minY, r.stats.bbox.maxX, r.stats.bbox.maxY]);
     }
   }

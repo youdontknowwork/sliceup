@@ -4,7 +4,7 @@ import { inflateRawSync, deflateRawSync } from 'node:zlib';
 import { crc32, writeZip } from '../src/zip.js';
 import { md5Hex } from '../src/md5.js';
 import { encodePNG } from '../src/png.js';
-import { canBuildX2D3mf } from '../src/threemf.js';
+import { canBuildX2D3mf, filamentColor, plateBedType } from '../src/threemf.js';
 import { run } from '../cli.js';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -103,6 +103,38 @@ test('A2L: CLI schreibt .gcode.3mf mit A2L Huelle, Duese 0.8 und Hub vor dem End
   assert.match(si, /nozzle_diameters" value="0.8"/);
   const ps = JSON.parse(new TextDecoder().decode(z['Metadata/project_settings.config']));
   assert.equal(ps.printer_settings_id, 'Bambu Lab A2L 0.8 nozzle');
+});
+
+for (const printer of ['x2d', 'a1mini', 'p1s']) {
+  test(`${printer}: Platte, Duese, Rahmen und Version der .gcode.3mf folgen den Einstellungen`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sliceup-meta-'));
+    const out = join(dir, 'm.gcode.3mf');
+    const code = run(['lace-vase', '--printer', printer, '--nozzle', '0.8', '--material', 'PETG', '--plate', 'cool', '--param', 'height=12', '--format', '3mf', '--out', out], () => {}, () => {});
+    assert.equal(code, 0);
+    const z = readZip(new Uint8Array(readFileSync(out)));
+    const dec = new TextDecoder();
+    const pj = JSON.parse(dec.decode(z['Metadata/plate_1.json']));
+    assert.equal(pj.bed_type, 'cool_plate');
+    assert.equal(pj.nozzle_diameter, 0.8);
+    assert.equal(pj.bbox_objects.length, 1);
+    assert.deepEqual(pj.bbox_all, pj.bbox_objects[0].bbox);
+    assert.ok(pj.bbox_all[0] > 30 && pj.bbox_all[2] - pj.bbox_all[0] < 150);
+    const ps = JSON.parse(dec.decode(z['Metadata/project_settings.config']));
+    assert.equal(ps.curr_bed_type, 'Cool Plate');
+    const ver = dec.decode(z['Metadata/plate_1.gcode']).match(/^; BambuStudio (\S+)/m)[1];
+    assert.match(dec.decode(z['Metadata/slice_info.config']), new RegExp(`Client-Version" value="${ver.replace(/\./g, '\\.')}"`));
+    assert.match(dec.decode(z['3D/3dmodel.model']), new RegExp(`BambuStudio-${ver.replace(/\./g, '\\.')}<`));
+  });
+}
+
+test('Filamentfarbe und Plattenname fuer die .gcode.3mf', () => {
+  assert.equal(filamentColor('#4f8cf0'), '#4F8CF0');
+  assert.equal(filamentColor('rot'), '#FFFFFF');
+  assert.equal(plateBedType('Cool Plate'), 'cool_plate');
+  assert.equal(plateBedType('High Temp Plate'), 'hot_plate');
+  assert.equal(plateBedType('Engineering Plate'), 'eng_plate');
+  assert.equal(plateBedType('Supertack Plate'), 'supertack_plate');
+  assert.equal(plateBedType('Textured PEI Plate'), 'textured_plate');
 });
 
 test('3MF nur fuer erprobte Kombination', () => {

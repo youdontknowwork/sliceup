@@ -1,4 +1,4 @@
-import { MATERIALS } from './constants.js';
+import { MATERIALS, PLATES } from './constants.js';
 import { writeZip, toBytes } from './zip.js';
 import { md5Hex } from './md5.js';
 
@@ -43,12 +43,63 @@ export function x2d3mfUntested(stats, otherNozzle = null) {
 const dec = new TextDecoder();
 const text = d => (typeof d === 'string' ? d : dec.decode(d));
 
+const HEX = /^#[0-9A-F]{6}$/;
+export function filamentColor(c) {
+  const v = String(c || '').trim().toUpperCase();
+  return HEX.test(v) ? v : '#FFFFFF';
+}
+
+export function plateBedType(plate) {
+  const k = PLATES[plate];
+  return k ? `${k}_plate` : null;
+}
+
+function studioVersion(gtext) {
+  const m = gtext.match(/^; BambuStudio (\d+\.\d+\.\d+\.\d+)/m);
+  return m ? m[1] : null;
+}
+
+function syncMeta({ files, gcode, stats, color, date }) {
+  const head = typeof gcode === 'string' ? gcode.slice(0, 4000) : dec.decode(toBytes(gcode).subarray(0, 4000));
+  const ver = studioVersion(head);
+  date = date instanceof Date ? date : new Date();
+  const day = date.toISOString().slice(0, 10);
+  const si = files['Metadata/slice_info.config'];
+  if (ver && typeof si === 'string') files['Metadata/slice_info.config'] = si.replace(/(key="X-BBL-Client-Version" value=")[^"]*/, `$1${ver}`);
+  const mdl = files['3D/3dmodel.model'];
+  if (mdl != null) {
+    let m = text(mdl);
+    if (ver) m = m.replace(/(name="Application">BambuStudio-)[^<]*/, `$1${ver}`);
+    m = m.replace(/(name="(?:CreationDate|ModificationDate)">)[^<]*/g, `$1${day}`);
+    files['3D/3dmodel.model'] = m;
+  }
+  const ps = JSON.parse(files['Metadata/project_settings.config']);
+  if (stats.plate && PLATES[stats.plate]) ps.curr_bed_type = stats.plate;
+  if (Array.isArray(ps.filament_colour) && ps.filament_colour.length) ps.filament_colour[0] = color;
+  files['Metadata/project_settings.config'] = JSON.stringify(ps, null, 4);
+  const pj = JSON.parse(files['Metadata/plate_1.json']);
+  const bt = plateBedType(stats.plate);
+  if (bt) pj.bed_type = bt;
+  pj.filament_colors = [color];
+  pj.nozzle_diameter = Number(Number(stats.nozzle).toFixed(1));
+  pj.first_layer_time = 60;
+  const bb = stats.bbox;
+  if (bb) {
+    const box = [bb.minX, bb.minY, bb.maxX, bb.maxY];
+    pj.bbox_all = box;
+    pj.bbox_objects = [{ ...pj.bbox_objects[0], bbox: box, area: (box[2] - box[0]) * (box[3] - box[1]), name: stats.model || 'sliceup' }];
+  }
+  files['Metadata/plate_1.json'] = JSON.stringify(pj);
+  return files;
+}
+
 function mustReplace(s, re, rep, what) {
   if (!re.test(s)) throw new Error(`3MF Vorlage: ${what} nicht gefunden`);
   return s.replace(re, rep);
 }
 
-export function x2d3mfEntries({ gcode, stats, template, images, otherNozzle = null, color = '#FFFFFF' }) {
+export function x2d3mfEntries({ gcode, stats, template, images, otherNozzle = null, color: rawColor = null, date }) {
+  const color = filamentColor(rawColor);
   const why = canBuildX2D3mf(stats);
   if (why) throw new Error(`.gcode.3mf: ${why}`);
   for (const n of X2D_3MF_TEMPLATE_FILES) if (template[n] == null) throw new Error(`3MF Vorlage: ${n} fehlt`);
@@ -111,7 +162,6 @@ export function x2d3mfEntries({ gcode, stats, template, images, otherNozzle = nu
 
   const pj = JSON.parse(text(template['Metadata/plate_1.json']));
   pj.filament_ids = [0];
-  pj.filament_colors = [color];
   pj.bbox_objects = pj.bbox_objects.slice(0, 1);
 
   const files = {
@@ -127,10 +177,11 @@ export function x2d3mfEntries({ gcode, stats, template, images, otherNozzle = nu
     'Metadata/plate_1.json': JSON.stringify(pj),
     'Metadata/filament_sequence.json': JSON.stringify({ plate_1: { nozzle_sequence: [0], optimal_assignment: [0, 0, 1, 0, 0], sequence: [1] } })
   };
+  syncMeta({ files, gcode, stats, color, date });
   return ORDER.map(name => ({ name, data: files[name], store: PNG.has(name) }));
 }
 
-export function buildX2D3mf({ deflate = null, date, ...a }) { return writeZip(x2d3mfEntries(a), { deflate, date }); }
+export function buildX2D3mf({ deflate = null, date, ...a }) { return writeZip(x2d3mfEntries({ ...a, date }), { deflate, date }); }
 
 export const A1MINI_3MF_TEMPLATE_FILES = X2D_3MF_TEMPLATE_FILES;
 const A1MINI_MATERIALS = ['PLA', 'PETG', 'TPU'];
@@ -156,7 +207,7 @@ function configOf(gcode, key) {
   return m ? m[1].trim().replace(/^"(.*)"$/, '$1') : null;
 }
 
-export function a1mini3mfEntries({ gcode, stats, template, images }) {
+export function a1mini3mfEntries({ gcode, stats, template, images, color: rawColor = null, date }) {
   const why = canBuildA1mini3mf(stats);
   if (why) throw new Error(`.gcode.3mf: ${why}`);
   for (const n of A1MINI_3MF_TEMPLATE_FILES) if (template[n] == null) throw new Error(`3MF Vorlage: ${n} fehlt`);
@@ -175,7 +226,7 @@ export function a1mini3mfEntries({ gcode, stats, template, images }) {
   const usedM = (stats.filamentLength / 1000).toFixed(2);
   const lastLayer = Math.max(0, stats.layers - 1);
   const idx = cfg('filament_ids'), type = cfg('filament_type');
-  const color = '#FFFFFF';
+  const color = filamentColor(rawColor);
 
   let si = text(template['Metadata/slice_info.config']);
   si = mustReplace(si, /^[ \t]*<object identify_id[^\n]*\/>\n/gm, '', 'Objekte');
@@ -206,13 +257,7 @@ export function a1mini3mfEntries({ gcode, stats, template, images }) {
   }
 
   const pj = JSON.parse(text(template['Metadata/plate_1.json']));
-  const bb = stats.bbox;
-  const box = bb ? [bb.minX, bb.minY, bb.maxX, bb.maxY] : pj.bbox_all;
-  pj.bbox_all = box;
-  pj.bbox_objects = [{ ...pj.bbox_objects[0], bbox: box, name: stats.model || 'sliceup' }];
   pj.filament_ids = [0];
-  pj.filament_colors = [color];
-  pj.nozzle_diameter = Number(nz);
 
   const files = {
     ...template,
@@ -227,10 +272,11 @@ export function a1mini3mfEntries({ gcode, stats, template, images }) {
     'Metadata/plate_1.json': JSON.stringify(pj),
     'Metadata/filament_sequence.json': JSON.stringify({ plate_1: { nozzle_sequence: [0], optimal_assignment: [0], sequence: [1] } })
   };
+  syncMeta({ files, gcode, stats, color, date });
   return ORDER.map(name => ({ name, data: files[name], store: PNG.has(name) }));
 }
 
-export function buildA1mini3mf({ deflate = null, date, ...a }) { return writeZip(a1mini3mfEntries(a), { deflate, date }); }
+export function buildA1mini3mf({ deflate = null, date, ...a }) { return writeZip(a1mini3mfEntries({ ...a, date }), { deflate, date }); }
 
 const SHELL_KINDS = { P1S: 'p1s', BAMBU_X1C: 'x1c', BAMBU_P2S: 'p2s', H2S: 'h2s', BAMBU_H2D: 'h2d', BAMBU_H2C: 'h2c', BAMBU_X2DR: 'x2dr' };
 export const SHELL_3MF_KINDS = Object.values(SHELL_KINDS);
@@ -242,7 +288,8 @@ export function canBuildShell3mf(stats, template = null) {
   return null;
 }
 
-export function shell3mfEntries({ gcode, stats, template, images }) {
+export function shell3mfEntries({ gcode, stats, template, images, color: rawColor = null, date }) {
+  const color = filamentColor(rawColor);
   const why = canBuildShell3mf(stats, template);
   if (why) throw new Error(`.gcode.3mf: ${why}`);
   for (const n of [...X2D_3MF_TEMPLATE_FILES, 'Metadata/filament_sequence.json']) if (template[n] == null) throw new Error(`3MF Vorlage: ${n} fehlt`);
@@ -269,16 +316,13 @@ export function shell3mfEntries({ gcode, stats, template, images }) {
   si = mustReplace(si, /^[ \t]*<object identify_id[^\n]*\/>\n/gm, '', 'Objekte');
   si = mustReplace(si, /(<filament id="1"[^\n]* used_m=")[^"]*/, `$1${usedM}`, 'used_m');
   si = mustReplace(si, /(<filament id="1"[^\n]* used_g=")[^"]*/, `$1${weight}`, 'used_g');
+  si = mustReplace(si, /(<filament id="1"[^\n]* color=")[^"]*/, `$1${color}`, 'color');
   si = mustReplace(si, /(key="prediction" value=")\d+/, `$1${pred}`, 'prediction');
   si = mustReplace(si, /(key="weight" value=")[\d.]+/, `$1${weight}`, 'weight');
   si = mustReplace(si, /(key="first_layer_time" value=")[\d.]+/, '$160', 'first_layer_time');
   si = mustReplace(si, /(<layer_filament_list filament_list="0" layer_ranges=")[^"]*/, `$10 ${lastLayer}`, 'layer_filament_list');
 
   const pj = JSON.parse(v.plate);
-  const bb = stats.bbox;
-  const box = bb ? [bb.minX, bb.minY, bb.maxX, bb.maxY] : pj.bbox_all;
-  pj.bbox_all = box;
-  pj.bbox_objects = [{ ...pj.bbox_objects[0], bbox: box, area: (box[2] - box[0]) * (box[3] - box[1]), name: stats.model || 'sliceup' }];
 
   const { varianten, ...rest } = template;
   const files = {
@@ -293,10 +337,11 @@ export function shell3mfEntries({ gcode, stats, template, images }) {
     'Metadata/project_settings.config': JSON.stringify(ps, null, 4),
     'Metadata/plate_1.json': JSON.stringify(pj)
   };
+  syncMeta({ files, gcode, stats, color, date });
   return ORDER.map(name => ({ name, data: files[name], store: PNG.has(name) }));
 }
 
-export function buildShell3mf({ deflate = null, date, ...a }) { return writeZip(shell3mfEntries(a), { deflate, date }); }
+export function buildShell3mf({ deflate = null, date, ...a }) { return writeZip(shell3mfEntries({ ...a, date }), { deflate, date }); }
 
 export function threeMfKind(stats) {
   if (stats.printer === 'BAMBU_X2D') return 'x2d';
