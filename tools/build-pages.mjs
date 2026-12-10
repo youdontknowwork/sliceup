@@ -158,4 +158,14 @@ writeFileSync(join(OUT, '.well-known', 'security.txt'), [
   SITE ? `Canonical: ${SITE}.well-known/security.txt` : '',
   ''
 ].filter((l, i, a) => l || i === a.length - 1).join('\n'));
+writeFileSync(join(OUT, '404.html'), [
+  '<!doctype html>',
+  '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+  '<meta name="robots" content="noindex"><title>404 · sliceup</title>',
+  '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#111;color:#eee;text-align:center}a{color:#7fb2ff}p{margin:.4em 0}</style>',
+  '</head><body><main><img src="/logo.png" alt="sliceup" width="64" height="64"><h1>404</h1>',
+  '<p>This page does not exist.</p><p lang="de">Diese Seite gibt es nicht.</p>',
+  '<p><a href="/">sliceup.xyz</a></p></main></body></html>',
+  ''
+].join('\n'));
 console.log('Seite fertig:', OUT);

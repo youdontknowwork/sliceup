@@ -40,6 +40,7 @@ const printerItems = () => [...PRINTERS.map(p => [p.key, p.custom ? tr('{name}, 
 const PLATES = [['textured', 'Textured PEI'], ['smooth', tk('High Temp (glatt)')], ['cool', 'Cool Plate'], ['eng', 'Engineering'], ['supertack', 'Supertack']];
 const COLOR_LABEL = { Filament: tk('Filament'), Rolle: tk('Rolle'), Volumenstrom: tk('Volumenstrom'), Tempo: tk('Tempo'), Luefter: tk('Lüfter'), Kalibrierfeld: tk('Kalibrierfeld') };
 const BED_MARGIN = 5;
+const SLENDER = 8;
 const bedArea = p => { const bv = buildVolume(p); return { x: bv.x, y: bv.y, minX: bv.minX || 0, minY: bv.minY || 0 }; };
 
 const $ = id => document.getElementById(id);
@@ -223,6 +224,18 @@ function printNotes(s) {
   return out;
 }
 
+function slenderNote(s) {
+  if (!s.bbox || !(s.top > 0)) return null;
+  const D = creator && !creator.special ? creator.design : null;
+  const r0 = D && D.profile && D.profile.length ? D.profile[0][0] : null;
+  const box = Math.min(s.bbox.maxX - s.bbox.minX, s.bbox.maxY - s.bbox.minY);
+  const foot = r0 > 0 ? Math.min(box, 2 * r0 * Math.min(1, D.aspect ?? 1)) : box;
+  if (!(foot > 0)) return null;
+  const k = s.top / foot;
+  if (k < SLENDER) return null;
+  return tr('Sehr schlanke Form: {h} mm hoch auf {w} mm Fuss ({k}:1). Sie kann beim Drucken wackeln oder kippen. Fuss breiter machen oder niedriger drucken.', { h: Math.round(s.top), w: Math.round(foot), k: Math.round(k) });
+}
+
 function showStats(r) {
   const s = r.stats;
   lastError = null;
@@ -232,9 +245,11 @@ function showStats(r) {
   $('messages').innerHTML = '';
   showList('err', r.errors);
   if (r.ok) showList('warn', r.warnings.filter(w => !/^Druckzeit .*ueber/.test(w.message)), 1);
+  const slender = r.ok ? slenderNote(s) : null;
+  if (slender) addMsg('warn', slender);
   if (r.ok) for (const n of printNotes(s)) addMsg('note', n);
-  $('status').dataset.state = r.ok ? 'ok' : 'err';
-  $('status').title = r.ok ? tr('bereit') : tr('Sicherheitsprüfung fehlgeschlagen');
+  $('status').dataset.state = r.ok ? (slender ? 'warn' : 'ok') : 'err';
+  $('status').title = r.ok ? (slender ? tr('bereit, mit Warnung') : tr('bereit')) : tr('Sicherheitsprüfung fehlgeschlagen');
   $('save').disabled = !r.ok;
   $('save').textContent = r.ok ? tr('{ext} speichern', { ext: want3mf(s) ? '.gcode.3mf' : '.gcode' }) : tr('Speichern');
   $('saveinfo').textContent = '';
@@ -315,7 +330,7 @@ async function save() {
   try {
     const { base, file } = outName(result);
     const kind = want3mf(result.stats) ? threeMfKind(result.stats) : 'gcode';
-    const data = await gen.file({ kind, rightNozzle: null });
+    const data = await gen.file({ kind, rightNozzle: null, color: creator.color() });
     saveFailCode = null;
     const how = window.claude ? await offerFile(`${base}.zip`, writeZip([{ name: file, data, store: true }]), 'application/zip') : await offerFile(file, data, file.endsWith('.3mf') ? 'model/3mf' : 'text/x-gcode');
     const bambu = isBambuKey(result.stats.printer);
