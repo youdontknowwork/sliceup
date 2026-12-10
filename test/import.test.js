@@ -296,8 +296,10 @@ const snapU1 = `; HEADER_BLOCK_START
 ;TYPE:Custom
 PRINT_START
 M140 S55
-M104 T1 S220
+M104 T1 S140
 T1
+M109 T1 S130
+G28 Z
 M109 T1 S220
 ;LAYER_CHANGE
 ;Z:0.2
@@ -342,6 +344,7 @@ test('Import: Snapmaker U1 bekommt Slicer Kennung und Fussblock wie Orca, sonst 
   const { profile: p } = importPrinterGcode(snapU1);
   assert.equal(p.metadaten.slicer, 'Snapmaker Orca 2.2.1');
   assert.equal(p.metadaten.werkzeug, 1);
+  assert.match(p.gcode['0.4'].PLA.start, /^M104 T1 S140\nT1\nM109 T1 S130\nG28 Z\nM109 T1 S\[NOZZLE_TEMP\]$/m);
   const r = generate({ printerProfile: p, nozzle: 0.4, material: 'PETG', model: 'mesh-vase', params: { height: 6 } });
   assert.ok(r.ok, JSON.stringify(r.errors));
   const g = r.gcode;

@@ -94,10 +94,12 @@ function renderedEnd(lines) {
   const stopRe = /^; EXECUTABLE_BLOCK_END|^; CONFIG_BLOCK_START|^; prusaslicer_config|^; (total )?filament used|^;End of Gcode|^;SETTING_3|^; estimated printing time|^; objects_info/;
   let stop = lines.findIndex((l, i) => i > last && stopRe.test(l));
   if (stop < 0) stop = lines.length;
+  const endMark = /^;TYPE:Custom|^; MACHINE_END_GCODE_START|^; filament end gcode|^; Filament-specific end gcode|^;TIME_ELAPSED:/i;
+  let lastExtrude = last;
+  for (let i = last; i < stop; i++) if (/^\s*G[0-3]\b[^;]*\sE\d*\.?\d*[1-9]/.test(lines[i]) && !/\sE-/.test(lines[i].split(';')[0])) lastExtrude = i;
   let from = -1;
-  for (let i = last; i < stop; i++) {
-    if (/^;TYPE:Custom|^; MACHINE_END_GCODE_START|^; filament end gcode|^; Filament-specific end gcode|^;TIME_ELAPSED:/i.test(lines[i])) from = i;
-  }
+  for (let i = lastExtrude; i < stop && from < 0; i++) if (endMark.test(lines[i])) from = i;
+  if (from < 0) for (let i = last; i < stop; i++) if (endMark.test(lines[i])) from = i;
   if (from < 0) return null;
   return cleanBlock(lines.slice(from + 1, stop));
 }
@@ -304,8 +306,9 @@ export function importPrinterGcode(text, { name = null } = {}) {
   const startLines = renderedStart(lines);
   if (!startLines) throw new Error('Keine Schichtmarken gefunden (;LAYER_CHANGE, ; CHANGE_LAYER oder ;LAYER:0). Ist das ein G-Code aus OrcaSlicer, QIDI Studio, PrusaSlicer, SuperSlicer oder Cura?');
   const sVal = re => { for (const l of startLines) { const m = re.exec(l); if (m) return +m[1]; } return null; };
-  const nozzleTemps = [nt, nt1, sVal(/^\s*M109\b.*\sS(\d+(?:\.\d+)?)/i), sVal(/^\s*M104\b.*\sS(\d+(?:\.\d+)?)/i)].filter(v => v > 0);
-  const bedTemps = [bt, bt1, sVal(/^\s*M190\b.*\sS(\d+(?:\.\d+)?)/i), sVal(/^\s*M140\b.*\sS(\d+(?:\.\d+)?)/i)].filter(v => v > 0);
+  const firstOf = (list, ...res) => { const l = list.filter(v => v > 0); return l.length ? l : res.map(sVal).filter(v => v > 0); };
+  const nozzleTemps = firstOf([nt, nt1], /^\s*M109\b.*\sS(\d+(?:\.\d+)?)/i, /^\s*M104\b.*\sS(\d+(?:\.\d+)?)/i);
+  const bedTemps = firstOf([bt, bt1], /^\s*M190\b.*\sS(\d+(?:\.\d+)?)/i, /^\s*M140\b.*\sS(\d+(?:\.\d+)?)/i);
   for (const l of startLines) {
     for (const m of l.matchAll(/([A-Za-z_]+)=(\d+(?:\.\d+)?)/g)) {
       const role = roleByName(m[1]);
