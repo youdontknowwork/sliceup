@@ -150,6 +150,7 @@ export class PathViewer {
   }
 
   setBed(size, gridColor, plateColor = 0x2a2f37) {
+    for (const o of this.bedGroup.children) { o.geometry.dispose(); o.material.dispose(); }
     this.bedGroup.clear();
     const { x, y } = size;
     const x0 = Math.min(0, size.minX || 0), y0 = Math.min(0, size.minY || 0);
@@ -173,7 +174,8 @@ export class PathViewer {
     if (this.pk && this.view === 'bahn' && this.group.visible !== false) this.crossfade(380);
     this.pk = pk;
     this.group.clear();
-    if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+    if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+    if (this.travel) { this.travel.geometry.dispose(); this.travel.material.dispose(); }
     const runs = this.runs = displayRuns(pk);
     const n = runs.n, F = runs.first, LA = runs.last;
     const radial = n > 400000 ? 4 : n > 150000 ? 6 : n > 60000 ? 8 : 10;
