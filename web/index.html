@@ -912,6 +912,8 @@ body.busy button#save:disabled { background-image: linear-gradient(100deg, trans
 .stlbox { margin: 8px 0 4px; padding: 10px 10px 10px; border-radius: 12px; background: var(--field); box-shadow: inset 0 0 0 1px var(--edge-soft); }
 .stlbox[hidden] { display: none; }
 .stlhead { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+#safetydlg p { margin: 0; font-size: 14px; line-height: 1.5; }
+.sd-skip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .stlact { display: flex; gap: 8px; margin-top: 10px; }
 .stlact button { flex: 1; height: 34px; padding: 0 10px; border-radius: 10px; font-size: 13px; font-weight: 600; }
 .stlbox .stlopt .seg2 { background: var(--field-hi); }
@@ -1231,9 +1233,18 @@ dialog.rp::backdrop { background: radial-gradient(90% 80% at 50% 45%, rgba(8, 14
       </div>
       <button type="button" id="lampsave" class="ghost" hidden data-i18n="Fuss und Diffusor als STL speichern">Fuss und Diffusor als STL speichern</button>
       <div id="saveinfo"></div>
-      <p class="hint" id="safety" data-i18n="Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.">Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.</p>
     </section>
   </aside>
 </div>
+<dialog class="rp glass" id="safetydlg">
+  <div class="rp-head"><h2 data-i18n="Bevor du druckst">Bevor du druckst</h2></div>
+  <p id="safety" data-i18n="Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.">Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.</p>
+  <label class="sd-skip"><input type="checkbox" id="safetyskip"> <span data-i18n="Nicht mehr anzeigen">Nicht mehr anzeigen</span></label>
+  <div class="stlact">
+    <button type="button" id="safetyno" class="ghost" data-i18n="Abbrechen">Abbrechen</button>
+    <button type="button" id="safetyok" class="primary" data-i18n="Verstanden, speichern">Verstanden, speichern</button>
+  </div>
+</dialog>
+
 
 <script type="module" src="app.js"></script>
