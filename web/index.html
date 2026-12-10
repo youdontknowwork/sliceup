@@ -908,6 +908,12 @@ body.busy button#save:disabled { background-image: linear-gradient(100deg, trans
   background: transparent !important; box-shadow: inset 0 0 0 1px var(--edge-soft) !important;
 }
 #stl:hover, #lampsave:hover { color: var(--blue); text-decoration: none; background: var(--field-hi) !important; }
+.stlopt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); }
+.stlopt[hidden] { display: none; }
+.stlopt .seg2 { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 999px; background: var(--field); box-shadow: inset 0 0 0 1px var(--edge-soft); }
+.stlopt label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.stlopt label[hidden] { display: none; }
+.stlopt input { width: 54px; flex: none; padding-left: 8px; padding-right: 6px; }
 
 .tools { top: 70px; gap: 8px; }
 .tools .pill { min-height: 36px; padding: 4px; font-size: 12.5px; font-weight: 500; color: var(--ink); }
@@ -1201,6 +1207,13 @@ dialog.rp::backdrop { background: radial-gradient(90% 80% at 50% 45%, rgba(8, 14
     <section>
       <button type="button" id="save" disabled data-i18n="Speichern">Speichern</button>
       <button type="button" id="stl" class="ghost" title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer" data-i18n="als STL" data-i18n-title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer">als STL</button>
+      <div class="stlopt" id="stlopt">
+        <div class="seg2" id="stlfill" role="group" aria-label="Füllung der STL" data-i18n-aria="Füllung der STL">
+          <button type="button" data-fill="solid" aria-pressed="false" title="Geschlossener Körper ohne Hohlraum" data-i18n="Voll" data-i18n-title="Geschlossener Körper ohne Hohlraum">Voll</button>
+          <button type="button" data-fill="shell" aria-pressed="true" title="Schale mit einstellbarer Wandstärke, oben offen" data-i18n="Hohl" data-i18n-title="Schale mit einstellbarer Wandstärke, oben offen">Hohl</button>
+        </div>
+        <label id="stlwall-f" title="Wandstärke der Schale, senkrecht zur Fläche gemessen, der Boden gleich dick" data-i18n-title="Wandstärke der Schale, senkrecht zur Fläche gemessen, der Boden gleich dick"><span data-i18n="Wand">Wand</span> <input type="number" id="stlwall" min="0.4" max="30" step="0.1" value="2"> mm</label>
+      </div>
       <button type="button" id="lampsave" class="ghost" hidden data-i18n="Fuss und Diffusor als STL speichern">Fuss und Diffusor als STL speichern</button>
       <div id="saveinfo"></div>
       <p class="hint" id="safety" data-i18n="Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.">Die Datei ist roher G-Code und umgeht die Prüfungen eines Slicers. Nutzung auf eigene Verantwortung, beim ersten Druck dabeibleiben.</p>
