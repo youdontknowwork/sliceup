@@ -61,6 +61,8 @@ const EN = {
   'Datenschutz': 'Privacy',
   'Über sliceup': 'About sliceup',
   'sliceup ist ein freies Werkzeug für non planaren 3D Druck. Der Quelltext steht unter der AGPL 3.0 auf GitHub.': 'sliceup is a free tool for non planar 3D printing. The source code is on GitHub under the AGPL 3.0.',
+  'Von luchs.lux': 'By luchs.lux',
+  'sliceup kommt von luchs.lux in Zürich, wo auch die Lampe Filo entsteht.': 'sliceup comes from luchs.lux in Zurich, where the Filo lamp is made as well.',
   'Impressum und Kontakt': 'Legal notice and contact',
   'Betreiber und verantwortlich für diese Seite:': 'Operator and responsible for this page:',
   'Was auf deinem Gerät bleibt': 'What stays on your device',

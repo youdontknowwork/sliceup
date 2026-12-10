@@ -6,27 +6,115 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'web');
 const SITE = process.env.SLICEUP_SITE || 'https://sliceup.xyz/';
 const COUNTER = process.env.SLICEUP_GOATCOUNTER || '';
-const DESC = 'Non planar 3D printing in your browser. One continuous strand, no flat layers. Free and open source.';
+const DESC = 'Free non planar 3D printing slicer in your browser. Wave, sinus and vortex shapes as one continuous strand, G-code for Bambu Lab, Prusa and Klipper.';
+const TITLE = 'sliceup · Non planar 3D printing slicer in your browser';
+const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const REPO = 'https://github.com/youdontknowwork/sliceup';
+const BRAND = 'https://luchslux.ch/';
+const HOME = 'https://youdontknow.work/';
+const SOCIAL = [];
+const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 const file = join(OUT, 'index.html');
 let html = readFileSync(file, 'utf8');
+const ld = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebApplication',
+      '@id': `${SITE}#app`,
+      name: 'sliceup',
+      url: SITE,
+      description: DESC,
+      image: `${SITE}preview.jpg`,
+      applicationCategory: 'DesignApplication',
+      applicationSubCategory: '3D printing slicer',
+      operatingSystem: 'Any, runs in the web browser',
+      browserRequirements: 'Requires JavaScript and WebGL',
+      softwareVersion: PKG.version,
+      inLanguage: ['en', 'de'],
+      isAccessibleForFree: true,
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'CHF' },
+      keywords: 'non planar 3D printing, non planar slicer, nonplanar, G-code generator, vase mode, wave, sinus, vortex, Bambu Lab, Prusa, Klipper',
+      featureList: ['Non planar wave, sinus and vortex walls', 'One continuous strand without flat layers', 'G-code and .gcode.3mf for Bambu Lab printers', 'Prusa and Klipper output', 'Runs offline in the browser, nothing is uploaded'],
+      sameAs: [REPO],
+      author: { '@id': `${HOME}#person` },
+      publisher: { '@id': `${BRAND}#brand` }
+    },
+    {
+      '@type': 'SoftwareSourceCode',
+      name: 'sliceup source code',
+      codeRepository: REPO,
+      programmingLanguage: 'JavaScript',
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      targetProduct: { '@id': `${SITE}#app` },
+      author: { '@id': `${HOME}#person` }
+    },
+    {
+      '@type': 'Person',
+      '@id': `${HOME}#person`,
+      name: 'Yvo Kaufmann',
+      url: HOME,
+      address: { '@type': 'PostalAddress', addressLocality: 'Zürich', addressCountry: 'CH' },
+      sameAs: [HOME, BRAND, 'https://github.com/youdontknowwork', ...SOCIAL]
+    },
+    {
+      '@type': 'Organization',
+      '@id': `${BRAND}#brand`,
+      name: 'luchs.lux',
+      url: BRAND,
+      logo: `${SITE}icon-512.png`,
+      founder: { '@id': `${HOME}#person` },
+      sameAs: [BRAND]
+    }
+  ]
+};
 const head = [
-  `<meta name="description" content="${DESC}">`,
+  `<meta name="description" content="${esc(DESC)}">`,
+  '<meta name="robots" content="index, follow, max-image-preview:large">',
+  '<meta name="author" content="Yvo Kaufmann, luchs.lux">',
+  '<meta name="application-name" content="sliceup">',
   '<meta property="og:type" content="website">',
-  '<meta property="og:title" content="sliceup">',
-  `<meta property="og:description" content="${DESC}">`,
+  '<meta property="og:site_name" content="sliceup">',
+  `<meta property="og:title" content="${esc(TITLE)}">`,
+  `<meta property="og:description" content="${esc(DESC)}">`,
   '<meta property="og:locale" content="en_US">',
   '<meta property="og:locale:alternate" content="de_CH">',
   SITE ? `<meta property="og:url" content="${SITE}">` : '',
   SITE ? `<meta property="og:image" content="${SITE}preview.jpg">` : '',
+  SITE ? '<meta property="og:image:width" content="1200">' : '',
+  SITE ? '<meta property="og:image:height" content="750">' : '',
+  SITE ? '<meta property="og:image:alt" content="Non planar wave toolpath of a lamp shade in sliceup">' : '',
   SITE ? `<link rel="canonical" href="${SITE}">` : '',
   '<meta name="twitter:card" content="summary_large_image">',
-  '<link rel="icon" href="logo.png">'
+  `<meta name="twitter:title" content="${esc(TITLE)}">`,
+  `<meta name="twitter:description" content="${esc(DESC)}">`,
+  SITE ? `<meta name="twitter:image" content="${SITE}preview.jpg">` : '',
+  '<link rel="icon" href="logo.png">',
+  '<link rel="apple-touch-icon" href="icon-512.png">',
+  `<link rel="author" href="${HOME}">`,
+  `<link rel="me" href="${BRAND}">`,
+  `<link rel="me" href="${HOME}">`,
+  `<link rel="me" href="${REPO}">`,
+  ...SOCIAL.map(u => `<link rel="me" href="${esc(u)}">`),
+  SITE ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''
 ].filter(Boolean).join('\n');
-html = html.replace(/(<meta charset="utf-8">\n?)/, `$1${head}\n`);
+const noscript = [
+  '<noscript><main class="seo">',
+  '<h1>sliceup: non planar 3D printing slicer</h1>',
+  `<p>${esc(DESC)}</p>`,
+  '<p>sliceup needs JavaScript and WebGL. It turns shapes into one continuous non planar strand: wave, sinus and vortex walls, lamp shades, vases and lamp parts, with G-code checked before export.</p>',
+  `<p><a href="${REPO}">Source code on GitHub (AGPL 3.0)</a> · <a href="sliceup_offline.html">Offline version</a></p>`,
+  `<p>Made in Zürich by <a href="${BRAND}">luchs.lux</a> · <a href="${HOME}">youdontknow.work</a></p>`,
+  '</main></noscript>'
+].join('\n');
+html = html.replace(/(<meta charset="utf-8">\n?)/, `$1${head}\n`).replace(/<title>[^<]*<\/title>/, `<title>${esc(TITLE)}</title>`);
+html += `${noscript}\n`;
 if (COUNTER) html += `<script data-goatcounter="https://${COUNTER}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>\n`;
 writeFileSync(file, html);
 copyFileSync(join(ROOT, 'logo', 'sliceup_logo_128.png'), join(OUT, 'logo.png'));
+copyFileSync(join(ROOT, 'logo', 'sliceup_logo_512.png'), join(OUT, 'icon-512.png'));
 copyFileSync(join(ROOT, 'docs', 'images', 'toolpath.jpg'), join(OUT, 'preview.jpg'));
 copyFileSync(join(ROOT, 'sliceup_offline.html'), join(OUT, 'sliceup_offline.html'));
 copyFileSync(join(ROOT, 'node_modules', 'three', 'LICENSE'), join(OUT, 'three-license.txt'));
@@ -56,7 +144,7 @@ writeFileSync(join(OUT, '_headers'), [
 ].join('\n'));
 if (SITE) {
   writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
-  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}</loc></url></urlset>\n`);
+  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url></urlset>\n`);
 }
 mkdirSync(join(OUT, '.well-known'), { recursive: true });
 writeFileSync(join(OUT, '.well-known', 'security.txt'), [
