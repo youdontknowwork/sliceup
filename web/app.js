@@ -1,7 +1,7 @@
 import { VERSION } from './src/index.js';
 import { canBuildX2D3mf, canBuildA1mini3mf, canBuildShell3mf, SHELL_3MF_KINDS, threeMfKind } from './src/threemf.js';
 import { writeZip } from './src/zip.js';
-import { spiralSTL } from './src/stl.js';
+import { spiralSTL, STL_WALL_MIN, STL_WALL_MAX } from './src/stl.js';
 import { lampFit, footSTL, diffusorSTL } from './src/lamp-parts.js';
 import { zipPacked } from './filebuild.js';
 import { fmtDuration } from './src/format.js';
@@ -237,7 +237,7 @@ function showStats(r) {
   $('save').disabled = !r.ok;
   $('save').textContent = r.ok ? tr('{ext} speichern', { ext: want3mf(s) ? '.gcode.3mf' : '.gcode' }) : tr('Speichern');
   $('saveinfo').textContent = '';
-  $('stl').hidden = !!creator.special;
+  $('stl').hidden = $('stlopt').hidden = !!creator.special;
   legend();
 }
 
@@ -374,13 +374,25 @@ function stlJob() {
   if (STRAND_MODES.has(modeFor(D.mode, state.nozzle))) Object.assign(params, floorParams(D, state.nozzle));
   return { params, still: modeFor(D.mode, state.nozzle) === 'smooth' };
 }
+function stlOpts() {
+  const fill = store.get('sliceup.stlfill', 'shell') === 'solid' ? 'solid' : 'shell';
+  const wall = Math.min(STL_WALL_MAX, Math.max(STL_WALL_MIN, Math.round(10 * (Number(store.get('sliceup.stlwall', 2)) || 2)) / 10));
+  return { fill, wall };
+}
+function stlOptsUI() {
+  const { fill, wall } = stlOpts();
+  for (const b of document.querySelectorAll('#stlfill button')) b.setAttribute('aria-pressed', String(b.dataset.fill === fill));
+  $('stlwall-f').hidden = fill === 'solid';
+  if (document.activeElement !== $('stlwall')) $('stlwall').value = wall;
+}
 async function saveSTL() {
   const job = stlJob();
   if (!job) return;
   $('saveinfo').textContent = tr('STL wird gebaut ...');
   try {
-    const { bytes } = spiralSTL(job.params, { nozzle: state.nozzle, material: state.material });
-    const name = `${slug(creator.name())}.stl`;
+    const { fill, wall } = stlOpts();
+    const { bytes } = spiralSTL(job.params, { nozzle: state.nozzle, material: state.material }, { fill, wall });
+    const name = `${slug(creator.name())}_${fill === 'solid' ? 'voll' : `hohl_${String(wall).replace('.', '_')}mm`}.stl`;
     saveFailCode = null;
     const how = window.claude ? await offerFile(name.replace(/\.stl$/, '_stl.zip'), await zipPacked([{ name, data: bytes }]), 'application/zip') : await offerFile(name, bytes, 'model/stl');
     const note = job.still ? '' : tr(' Nur die Form, ohne den Effekt der Druckart.');
@@ -646,6 +658,9 @@ function init() {
   $('fit').addEventListener('click', () => { if (state.view === 'form') creator.frameBody(); else viewer.frame(); });
   $('save').addEventListener('click', save);
   $('stl').addEventListener('click', saveSTL);
+  for (const b of document.querySelectorAll('#stlfill button')) b.addEventListener('click', () => { store.set('sliceup.stlfill', b.dataset.fill); stlOptsUI(); });
+  $('stlwall').addEventListener('change', () => { store.set('sliceup.stlwall', $('stlwall').value); $('stlwall').value = stlOpts().wall; });
+  stlOptsUI();
   $('lampsave').addEventListener('click', saveLamp);
   $('lang').addEventListener('click', () => setLang(getLang() === 'de' ? 'en' : 'de'));
   $('theme').addEventListener('click', toggleTheme);

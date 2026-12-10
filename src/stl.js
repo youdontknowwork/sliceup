@@ -14,9 +14,14 @@ export function shapeSampler(params = {}, ctx = {}) {
   return { p, geo, S, radiusAt, floorT: p.floor === 'none' ? 0 : geo.zTop };
 }
 
-export function spiralSTL(params = {}, ctx = {}, { cols = null, rowStep = 0.8 } = {}) {
-  const { p, S, radiusAt, floorT } = shapeSampler(params, ctx);
+export const STL_WALL_MIN = 0.4;
+export const STL_WALL_MAX = 30;
+
+export function spiralSTL(params = {}, ctx = {}, { cols = null, rowStep = 0.8, fill = 'shell', wall = null } = {}) {
+  const { p, S, radiusAt, floorT: printedFloor } = shapeSampler(params, ctx);
   const H = p.height, w = p.lineWidth, half = w / 2;
+  const t = wall == null ? null : Math.min(STL_WALL_MAX, Math.max(STL_WALL_MIN, Number(wall) || w));
+  const floorT = fill === 'solid' || p.floor === 'none' ? (fill === 'solid' ? 0 : printedFloor) : t == null ? printedFloor : Math.min(t, H / 2);
   const nu = cols || (S.hasRelief ? Math.min(900, Math.max(360, Math.ceil(TAU * S.R0 / 0.6))) : 360);
   const zs = [];
   const nz = Math.max(2, Math.ceil(H / rowStep));
@@ -27,8 +32,31 @@ export function spiralSTL(params = {}, ctx = {}, { cols = null, rowStep = 0.8 } 
   const tri = (a, b, c) => tris.push(a, b, c);
   const ring = (z, off) => { const out = []; for (let i = 0; i < nu; i++) { const u = i / nu; out.push(P(u, Math.max(0.3, radiusAt(u, z) + off), z)); } return out; };
   const outer = zs.map(z => ring(z, half));
+  if (fill === 'solid') {
+    const ot = outer[outer.length - 1], ob = outer[0], c0 = [0, 0, 0], c1 = [0, 0, H];
+    for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i < nu; i++) {
+      const i2 = (i + 1) % nu, a = outer[j][i], b = outer[j][i2], c = outer[j + 1][i2], d = outer[j + 1][i];
+      tri(a, b, c); tri(a, c, d);
+    }
+    for (let i = 0; i < nu; i++) { const i2 = (i + 1) % nu; tri(c0, ob[i2], ob[i]); tri(c1, ot[i], ot[i2]); }
+    return stlBytes(tris);
+  }
+  const holeMin = p.floor === 'lamp' ? p.holeDiameter / 2 + 0.4 : 0;
+  const shellRing = z => {
+    const out = [], e = 0.25, du = 0.5 / nu;
+    for (let i = 0; i < nu; i++) {
+      const u = i / nu, ro = Math.max(0.3, radiusAt(u, z) + half);
+      const rz = (radiusAt(u, Math.min(H, z + e)) - radiusAt(u, Math.max(0, z - e))) / (Math.min(H, z + e) - Math.max(0, z - e));
+      const rt = (radiusAt((u + du) % 1, z) - radiusAt((u - du + 1) % 1, z)) / (2 * du * TAU * ro);
+      const d = Math.min(4 * t, t * Math.sqrt(1 + rz * rz + rt * rt));
+      let ri = ro - d > 0.2 ? ro - d : Math.min(0.2, ro / 2);
+      if (holeMin && Math.abs(z - floorT) < 1e-9) ri = Math.max(ri, Math.min(holeMin, ro - 0.1));
+      out.push(P(u, ri, z));
+    }
+    return out;
+  };
   const innerZ = zs.filter(z => z >= floorT - 1e-9);
-  const inner = innerZ.map(z => ring(z, -half));
+  const inner = innerZ.map(z => t == null ? ring(z, -half) : shellRing(z));
   for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i < nu; i++) {
     const i2 = (i + 1) % nu, a = outer[j][i], b = outer[j][i2], c = outer[j + 1][i2], d = outer[j + 1][i];
     tri(a, b, c); tri(a, c, d);
