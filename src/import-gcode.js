@@ -222,6 +222,16 @@ function slicerIdentity(lines) {
   return null;
 }
 
+function slicerHeader(lines) {
+  const a = lines.findIndex(l => /^; HEADER_BLOCK_START/.test(l));
+  const b = lines.findIndex((l, i) => i > a && /^; HEADER_BLOCK_END/.test(l));
+  if (a < 0 || b < 0 || b - a > 60) return null;
+  const kopf = lines.slice(a, b + 1).filter(l => /^;/.test(l)).map(l => safeText(l).replace(/\s+$/, ''));
+  const sizes = [];
+  for (const l of lines.slice(0, 4000)) { const m = /^; thumbnail(?:_PNG)? begin (\d+)x(\d+) /.exec(l); if (m && m[1] === m[2] && +m[1] <= 600) sizes.push(+m[1]); }
+  return { kopf, bilder: [...new Set(sizes)] };
+}
+
 function slicerFooter(lines) {
   let last = -1;
   for (let i = 0; i < lines.length; i++) if (isLayerMarker(lines[i])) last = i;
@@ -378,7 +388,11 @@ export function importPrinterGcode(text, { name = null } = {}) {
     gcode,
     layer_gcode: lc.text,
     config_block: null,
-    metadaten: (() => { const f = slicerFooter(lines); const sl = slicerIdentity(lines); return f || sl ? { slicer: sl, material: matRaw || null, ...(f || {}) } : null; })(),
+    metadaten: (() => {
+      const f = slicerFooter(lines), sl = slicerIdentity(lines), h = sl ? slicerHeader(lines) : null;
+      if (h && !h.bilder.length && f) { const t = f.fuss.find(l => /^; thumbnails = /.test(l)); if (t) h.bilder = [...t.matchAll(/(\d+)x\1/g)].map(m => +m[1]).filter(v => v <= 600); }
+      return f || sl ? { slicer: sl, material: matRaw || null, ...(f || {}), ...(h || {}) } : null;
+    })(),
     importiert: { slicer: found.generator, datum: new Date().toISOString().slice(0, 10), material: found.material, teilhoehe: oldTop, schichten: layerCount },
     hinweis: `Aus einem ${found.generator} G-Code erzeugt. Am Drucker ungetestet.` + (flavor === 'klipper' ? ' Klipper bricht ab, wenn eine Bewegung mehr als max_extrude_cross_section (Standard 4 x nozzle_diameter^2 aus printer.cfg) extrudiert; sliceup nimmt 4 x Duese^2 an.' : '')
   };
