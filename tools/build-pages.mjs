@@ -12,7 +12,9 @@ const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const REPO = 'https://github.com/youdontknowwork/sliceup';
 const BRAND = 'https://luchslux.ch/';
 const HOME = 'https://youdontknow.work/';
-const SOCIAL = [];
+const LINKEDIN = 'https://www.linkedin.com/in/yvokaufmann/';
+const IG_BRAND = 'https://www.instagram.com/luchs.lux/';
+const IG_APP = 'https://www.instagram.com/sliceup.xyz/';
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 const file = join(OUT, 'index.html');
@@ -38,7 +40,7 @@ const ld = {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'CHF' },
       keywords: 'non planar 3D printing, non planar slicer, nonplanar, G-code generator, vase mode, wave, sinus, vortex, Bambu Lab, Prusa, Klipper',
       featureList: ['Non planar wave, sinus and vortex walls', 'One continuous strand without flat layers', 'G-code and .gcode.3mf for Bambu Lab printers', 'Prusa and Klipper output', 'Runs offline in the browser, nothing is uploaded'],
-      sameAs: [REPO],
+      sameAs: [REPO, IG_APP],
       author: { '@id': `${HOME}#person` },
       publisher: { '@id': `${BRAND}#brand` }
     },
@@ -57,7 +59,7 @@ const ld = {
       name: 'Yvo Kaufmann',
       url: HOME,
       address: { '@type': 'PostalAddress', addressLocality: 'Zürich', addressCountry: 'CH' },
-      sameAs: [HOME, BRAND, 'https://github.com/youdontknowwork', ...SOCIAL]
+      sameAs: [HOME, LINKEDIN, BRAND, 'https://github.com/youdontknowwork']
     },
     {
       '@type': 'Organization',
@@ -66,7 +68,7 @@ const ld = {
       url: BRAND,
       logo: `${SITE}icon-512.png`,
       founder: { '@id': `${HOME}#person` },
-      sameAs: [BRAND]
+      sameAs: [BRAND, IG_BRAND]
     }
   ]
 };
@@ -97,7 +99,9 @@ const head = [
   `<link rel="me" href="${BRAND}">`,
   `<link rel="me" href="${HOME}">`,
   `<link rel="me" href="${REPO}">`,
-  ...SOCIAL.map(u => `<link rel="me" href="${esc(u)}">`),
+  `<link rel="me" href="${LINKEDIN}">`,
+  `<link rel="me" href="${IG_BRAND}">`,
+  `<link rel="me" href="${IG_APP}">`,
   SITE ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''
 ].filter(Boolean).join('\n');
 const noscript = [
@@ -105,8 +109,8 @@ const noscript = [
   '<h1>sliceup: non planar 3D printing slicer</h1>',
   `<p>${esc(DESC)}</p>`,
   '<p>sliceup needs JavaScript and WebGL. It turns shapes into one continuous non planar strand: wave, sinus and vortex walls, lamp shades, vases and lamp parts, with G-code checked before export.</p>',
-  `<p><a href="${REPO}">Source code on GitHub (AGPL 3.0)</a> · <a href="sliceup_offline.html">Offline version</a></p>`,
-  `<p>Made in Zürich by <a href="${BRAND}">luchs.lux</a> · <a href="${HOME}">youdontknow.work</a></p>`,
+  `<p><a href="${REPO}">Source code on GitHub (AGPL 3.0)</a> · <a href="sliceup_offline.html">Offline version</a> · <a href="${IG_APP}">Instagram</a></p>`,
+  `<p>Made in Zürich by <a href="${BRAND}">luchs.lux</a> · <a href="${HOME}">youdontknow.work</a> · <a href="${IG_BRAND}">Instagram luchs.lux</a> · <a href="${LINKEDIN}">LinkedIn</a></p>`,
   '</main></noscript>'
 ].join('\n');
 html = html.replace(/(<meta charset="utf-8">\n?)/, `$1${head}\n`).replace(/<title>[^<]*<\/title>/, `<title>${esc(TITLE)}</title>`);
