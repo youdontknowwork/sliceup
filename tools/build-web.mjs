@@ -7,7 +7,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEPS = process.env.ESBUILD_DIR ? resolve(process.env.ESBUILD_DIR) : ROOT;
 const require = createRequire(join(DEPS, 'package.json'));
 const esbuild = require('esbuild');
-const PRINTERS = ['A1', 'A1MINI', 'BAMBU_X2D', 'BAMBU_X2DR', 'BAMBU_A2L', 'P1S', 'BAMBU_P2S', 'BAMBU_X1C', 'H2S', 'BAMBU_H2D', 'BAMBU_H2C', 'RATRIG_VC4_500'];
+const PRINTERS = ['A1', 'A1MINI', 'BAMBU_X2D', 'BAMBU_X2DR', 'BAMBU_A2L', 'P1S', 'BAMBU_P2S', 'BAMBU_X1C', 'H2S', 'BAMBU_H2D', 'BAMBU_H2C', 'RATRIG_VC4_500', 'SNAPMAKER_U1'];
 const WEB = join(ROOT, 'web'), OUT = join(ROOT, 'out', 'web');
 const CLASSIC = ['boot.js', 'splash.js'];
 
