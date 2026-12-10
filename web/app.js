@@ -237,7 +237,8 @@ function showStats(r) {
   $('save').disabled = !r.ok;
   $('save').textContent = r.ok ? tr('{ext} speichern', { ext: want3mf(s) ? '.gcode.3mf' : '.gcode' }) : tr('Speichern');
   $('saveinfo').textContent = '';
-  $('stl').hidden = $('stlopt').hidden = !!creator.special;
+  $('stl').hidden = !!creator.special;
+  if (creator.special) stlBox(false);
   legend();
 }
 
@@ -378,6 +379,11 @@ function stlOpts() {
   const fill = store.get('sliceup.stlfill', 'shell') === 'solid' ? 'solid' : 'shell';
   const wall = Math.min(STL_WALL_MAX, Math.max(STL_WALL_MIN, Math.round(10 * (Number(store.get('sliceup.stlwall', 2)) || 2)) / 10));
   return { fill, wall };
+}
+function stlBox(open) {
+  $('stlbox').hidden = !open;
+  $('stl').setAttribute('aria-expanded', String(open));
+  if (open) stlOptsUI();
 }
 function stlOptsUI() {
   const { fill, wall } = stlOpts();
@@ -657,7 +663,9 @@ function init() {
   $('colormode').addEventListener('change', e => { viewer.crossfade(); viewer.setColorMode(e.target.value); legend(); });
   $('fit').addEventListener('click', () => { if (state.view === 'form') creator.frameBody(); else viewer.frame(); });
   $('save').addEventListener('click', save);
-  $('stl').addEventListener('click', saveSTL);
+  $('stl').addEventListener('click', () => stlBox($('stlbox').hidden));
+  $('stlcancel').addEventListener('click', () => stlBox(false));
+  $('stlgo').addEventListener('click', async () => { store.set('sliceup.stlwall', $('stlwall').value); stlBox(false); await saveSTL(); });
   for (const b of document.querySelectorAll('#stlfill button')) b.addEventListener('click', () => { store.set('sliceup.stlfill', b.dataset.fill); stlOptsUI(); });
   $('stlwall').addEventListener('change', () => { store.set('sliceup.stlwall', $('stlwall').value); $('stlwall').value = stlOpts().wall; });
   stlOptsUI();
