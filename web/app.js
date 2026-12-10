@@ -662,7 +662,17 @@ function init() {
   $('travel').addEventListener('change', e => viewer.setTravel(e.target.checked));
   $('colormode').addEventListener('change', e => { viewer.crossfade(); viewer.setColorMode(e.target.value); legend(); });
   $('fit').addEventListener('click', () => { if (state.view === 'form') creator.frameBody(); else viewer.frame(); });
-  $('save').addEventListener('click', save);
+  $('save').addEventListener('click', () => {
+    if (store.get('sliceup.safetyok', '') === '1') return save();
+    $('safetyskip').checked = false;
+    $('safetydlg').showModal();
+  });
+  $('safetyno').addEventListener('click', () => $('safetydlg').close());
+  $('safetyok').addEventListener('click', () => {
+    if ($('safetyskip').checked) store.set('sliceup.safetyok', '1');
+    $('safetydlg').close();
+    save();
+  });
   $('stl').addEventListener('click', () => stlBox($('stlbox').hidden));
   $('stlcancel').addEventListener('click', () => stlBox(false));
   $('stlgo').addEventListener('click', async () => { store.set('sliceup.stlwall', $('stlwall').value); stlBox(false); await saveSTL(); });
