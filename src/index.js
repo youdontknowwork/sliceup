@@ -342,6 +342,7 @@ export function generate({ printerProfile, nozzle, material, plate, model, param
       flavor: profile.flavor, layerGcode: profile.layer_gcode ?? null, layerStats: profile.layer_stats !== false,
       footer: Array.isArray(profile.metadaten?.fuss) && profile.metadaten.fuss.length ? {
         lines: profile.metadaten.fuss, tool: profile.metadaten.werkzeug || 0, refMaterial: profile.metadaten.material || null,
+        kopf: profile.metadaten.kopf || null, bilder: profile.metadaten.bilder || [],
         material: mat, nozzleTemp, firstNozzleTemp: info.firstNozzleTemp, bedTemp
       } : null
     }).text;

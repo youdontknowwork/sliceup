@@ -1,6 +1,7 @@
 import { x2d3mfEntries, a1mini3mfEntries, shell3mfEntries, SHELL_3MF_KINDS } from './src/threemf.js';
 import { writeZip, toBytes } from './src/zip.js';
 import { pngRaw, pngFromRaw, renderPathView } from './src/png.js';
+import { withThumbnails } from './src/gcode-thumbs.js';
 
 const canDeflate = () => typeof CompressionStream !== 'undefined';
 
@@ -45,7 +46,7 @@ export async function makeFile(r, { kind = 'gcode', rightNozzle = null } = {}) {
     if (!f.ok) throw new Error(f.errors.map(e => e.message).join(' | '));
     r = f;
   }
-  if (kind === 'gcode') return new TextEncoder().encode(r.gcode);
+  if (kind === 'gcode') return new TextEncoder().encode(await withThumbnails(r.gcode, size => png(r.segments || [], size)));
   const tpl = await loadTemplate(kind);
   const [plate, small] = await Promise.all([png(r.segments, 512), png(r.segments, 128)]);
   const images = { plate, small, top: plate };
