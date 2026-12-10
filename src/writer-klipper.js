@@ -113,6 +113,7 @@ export function fillSlicerFooter(lines, f) {
     }
     if (/^; total layers count = /.test(line)) return `; total layers count = ${f.layerCount}`;
     if (/^; estimated printing time \(normal mode\) = /.test(line)) return `; estimated printing time (normal mode) = ${fmtDuration(f.totalSec)}`;
+    if (/^; estimated first layer printing time/.test(line)) return null;
     m = /^; ([a-z_]+) = (.*)$/.exec(line);
     if (!m) return line;
     const [, key, value] = m;
@@ -122,7 +123,7 @@ export function fillSlicerFooter(lines, f) {
     if (key === 'filament_density' && f.density > 0) return `; ${key} = ${setEntry(value, idx, f.density)}`;
     if (key === 'filament_settings_id' && f.material && f.refMaterial && f.material !== f.refMaterial) return `; ${key} = ${value.split(f.refMaterial).join(f.material)}`;
     return line;
-  });
+  }).filter(l => l != null);
 }
 
 export function writeKlipperGcode({ header, start, end, ops, layerCount, zOffset = 0, layerMacro, flavor = 'klipper', layerGcode = null, layerStats = true, footer = null }) {
