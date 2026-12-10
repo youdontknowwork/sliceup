@@ -436,6 +436,8 @@ const EN = {
   'als STL': 'as STL',
   'Füllung der STL': 'STL fill',
   'Hohl': 'Hollow',
+  'STL Export: voll oder hohl?': 'STL export: solid or hollow?',
+  'Abbrechen': 'Cancel',
   'Wand': 'Wall',
   'Geschlossener Körper ohne Hohlraum': 'Closed body without a cavity',
   'Schale mit einstellbarer Wandstärke, oben offen': 'Shell with adjustable wall thickness, open at the top',

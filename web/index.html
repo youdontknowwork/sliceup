@@ -909,7 +909,15 @@ body.busy button#save:disabled { background-image: linear-gradient(100deg, trans
 }
 #stl:hover, #lampsave:hover { color: var(--blue); text-decoration: none; background: var(--field-hi) !important; }
 .stlopt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); }
-.stlopt[hidden] { display: none; }
+.stlbox { margin: 8px 0 4px; padding: 10px 10px 10px; border-radius: 12px; background: var(--field); box-shadow: inset 0 0 0 1px var(--edge-soft); }
+.stlbox[hidden] { display: none; }
+.stlhead { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.stlact { display: flex; gap: 8px; margin-top: 10px; }
+.stlact button { flex: 1; height: 34px; padding: 0 10px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.stlbox .stlopt .seg2 { background: var(--field-hi); }
+.stlbox .seg2 button { padding: 0 11px; }
+.stlbox .stlopt { gap: 6px; }
+.stlbox .stlopt input { width: 48px; }
 .stlopt .seg2 { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 999px; background: var(--field); box-shadow: inset 0 0 0 1px var(--edge-soft); }
 .stlopt label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .stlopt label[hidden] { display: none; }
@@ -1206,13 +1214,20 @@ dialog.rp::backdrop { background: radial-gradient(90% 80% at 50% 45%, rgba(8, 14
     <ul class="msgs" id="messages" aria-live="polite"></ul>
     <section>
       <button type="button" id="save" disabled data-i18n="Speichern">Speichern</button>
-      <button type="button" id="stl" class="ghost" title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer" data-i18n="als STL" data-i18n-title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer">als STL</button>
+      <button type="button" id="stl" class="ghost" title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer" data-i18n="als STL" data-i18n-title="Die Form als geschlossenes Netz für Bambu Studio und andere Slicer" aria-expanded="false" aria-controls="stlbox">als STL</button>
+      <div class="stlbox" id="stlbox" hidden>
+      <div class="stlhead" data-i18n="STL Export: voll oder hohl?">STL Export: voll oder hohl?</div>
       <div class="stlopt" id="stlopt">
         <div class="seg2" id="stlfill" role="group" aria-label="Füllung der STL" data-i18n-aria="Füllung der STL">
           <button type="button" data-fill="solid" aria-pressed="false" title="Geschlossener Körper ohne Hohlraum" data-i18n="Voll" data-i18n-title="Geschlossener Körper ohne Hohlraum">Voll</button>
           <button type="button" data-fill="shell" aria-pressed="true" title="Schale mit einstellbarer Wandstärke, oben offen" data-i18n="Hohl" data-i18n-title="Schale mit einstellbarer Wandstärke, oben offen">Hohl</button>
         </div>
         <label id="stlwall-f" title="Wandstärke der Schale, senkrecht zur Fläche gemessen, der Boden gleich dick" data-i18n-title="Wandstärke der Schale, senkrecht zur Fläche gemessen, der Boden gleich dick"><span data-i18n="Wand">Wand</span> <input type="number" id="stlwall" min="0.4" max="30" step="0.1" value="2"> mm</label>
+      </div>
+      <div class="stlact">
+        <button type="button" id="stlcancel" class="ghost" data-i18n="Abbrechen">Abbrechen</button>
+        <button type="button" id="stlgo" class="primary" data-i18n="Speichern">Speichern</button>
+      </div>
       </div>
       <button type="button" id="lampsave" class="ghost" hidden data-i18n="Fuss und Diffusor als STL speichern">Fuss und Diffusor als STL speichern</button>
       <div id="saveinfo"></div>
