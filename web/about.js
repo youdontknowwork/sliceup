@@ -36,6 +36,7 @@ export function createAbout({ button }) {
     for (const [h, paras] of SECTIONS) {
       body.append(el('h3', { class: 'ab-h', text: tr(h) }));
       for (const p of paras) body.append(el('p', { class: 'hint ab-p', text: /^(Yvo|E-Mail)/.test(p) ? p : tr(p) }));
+      if (h === 'Über sliceup') body.append(el('a', { class: 'ab-link', href: '/non-planar-3d-printing/', text: 'Non planar 3D printing guide' }));
       if (h === 'Von luchs.lux') for (const [href, text] of LINKS) body.append(el('a', { class: 'ab-link ab-ext', href, rel: 'me noopener', target: '_blank', text }));
       if (h === 'Offline Version') body.append(el('a', { class: 'ab-link', href: 'sliceup_offline.html', download: 'sliceup_offline.html', text: 'sliceup_offline.html' }));
     }
