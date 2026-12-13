@@ -241,10 +241,9 @@ details.more > .inner { display: flex; flex-direction: column; gap: 8px; padding
 .chips button, .ftools button.ghost { font: inherit; font-size: 12px; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .chips button[aria-pressed="true"], .ftools button[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
 .fsub { display: flex; flex-direction: column; gap: 6px; }
-label.fs { display: grid; grid-template-columns: 96px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
-label.fs input { width: 100%; accent-color: var(--blue); }
-label.fs .sv { font-family: var(--f-num); font-size: 11.5px; color: var(--ink); text-align: right; }
-.ftools label.fs { flex: 1 1 160px; grid-template-columns: 50px minmax(0, 1fr) 24px; }
+.fs { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.fs .sv { font-family: var(--f-num); font-size: 11.5px; color: var(--ink); text-align: right; }
+.ftools .fs { flex: 1 1 160px; grid-template-columns: 50px minmax(0, 1fr); }
 label.fcheck { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
 h3.fh { margin: 4px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
 header { gap: 14px; padding: 6px 6px 6px 8px; }
@@ -320,8 +319,8 @@ button.card[aria-pressed="true"] { background: var(--blue-soft); border-color: v
 .chips.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 12px; background: var(--field); border: 1px solid var(--line); }
 .chips.seg button { border: 0; background: none; border-radius: 9px; padding: 6px 4px; font-weight: 600; color: var(--muted); }
 .chips.seg button[aria-pressed="true"] { background: var(--glass-hi); color: var(--ink); box-shadow: 0 1px 3px rgba(37,70,130,.18); }
-label.fs output { font-family: var(--f-num); font-size: 11.5px; color: var(--ink); text-align: right; white-space: nowrap; }
-label.fs { grid-template-columns: 92px minmax(0, 1fr) 70px; }
+.fs output { font-family: var(--f-num); font-size: 11.5px; color: var(--ink); text-align: right; white-space: nowrap; }
+.fs { grid-template-columns: 92px minmax(0, 1fr); }
 button.ghost svg { width: 13px; height: 13px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 button.ghost svg .fill { fill: currentColor; stroke: none; }
 button.ghost.strong { font-weight: 600; padding: 6px 13px; }
@@ -548,7 +547,7 @@ ul.msgs li.err::before { background: var(--err); }
 .fc { background: var(--field); border: 0; box-shadow: inset 0 0 0 1px var(--edge-soft); border-radius: 15px; }
 details.more { border-top: 1px solid var(--line); }
 details.more > summary { color: var(--ink); font-weight: 600; font-size: 12.5px; }
-#small, #busy, #legend, .hud .val, label.fs output, label.fs .sv, .rasterbar .rval, .tpl.large small {
+#small, #busy, #legend, .hud .val, .fs output, .fs .sv, .rasterbar .rval, .tpl.large small {
   font-family: var(--f-ui); font-variant-numeric: tabular-nums;
 }
 #small { font-size: 11.5px; line-height: 1.45; }
@@ -653,7 +652,7 @@ details.more-vals > summary:hover { color: var(--ink); }
 .decal-head .del svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 2; }
 .decal-add input[type=text] { flex: 1; min-width: 0; }
 .fsub { gap: 9px; }
-label.fs { grid-template-columns: 84px minmax(0, 1fr) 62px; }
+.fs { grid-template-columns: 84px minmax(0, 1fr); }
 .fsub > .hint { font-size: 11.5px; }
 .sgraph { cursor: default; aspect-ratio: 572 / 170; }
 .vmotions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
@@ -818,8 +817,17 @@ input[type=checkbox]:checked { background: var(--btn); box-shadow: none; }
 input[type=range]::-webkit-slider-thumb { background: #ffffff; box-shadow: 0 0 0 0.5px rgba(16, 26, 44, 0.2), 0 2px 6px -1px rgba(16, 26, 44, 0.35); }
 input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--blue-soft), 0 0 0 1.5px var(--blue), 0 2px 6px -1px rgba(16, 26, 44, 0.35); }
 input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--blue-soft), 0 0 0 1.5px var(--blue); }
-label.fs { font-size: 12px; color: var(--muted); }
-label.fs output, label.fs .sv { font-size: 12px; color: var(--ink); }
+.fs { font-size: 12px; color: var(--muted); }
+.fs output, .fs .sv { font-size: 12px; color: var(--ink); }
+.fs .st { position: relative; display: block; height: 30px; touch-action: pan-y; cursor: pointer; --f: 0; }
+.fs .st::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--track); }
+.fs .st::after { content: ""; position: absolute; left: 0; top: 50%; width: calc(var(--f) * 100%); height: 2px; margin-top: -0.5px; border-radius: 2px; background: var(--blue); }
+.fs .st .sv { position: absolute; z-index: 1; top: 3px; left: calc(var(--f) * 100%); transform: translateX(calc(var(--f) * -100%)); box-sizing: border-box; height: 24px; min-width: 46px; padding: 0 9px; border-radius: 999px; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: center; background: linear-gradient(var(--lens), var(--lens)), var(--glass-strong); box-shadow: var(--lens-shadow); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: box-shadow .15s; }
+.fs.drag .st .sv { cursor: grabbing; }
+.fs .st .sv:focus-visible, .fs .st .sv.ed { outline: none; box-shadow: 0 0 0 3px var(--blue-soft), 0 0 0 1.5px var(--blue); }
+.fs .st .sv.ed { cursor: text; }
+.fs .st .sv input { all: unset; box-sizing: border-box; min-width: 0; font: inherit; color: inherit; text-align: center; cursor: text; user-select: text; -webkit-user-select: text; }
+.fs[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 
 .cr-steps { padding: 3px; gap: 2px; border-radius: 14px; background: var(--field); box-shadow: inset 0 0 0 1px var(--edge-soft); }
 .cr-steps button { border-radius: 11px; padding: 8px 2px 7px; gap: 3px; font-size: 12px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); background: none; box-shadow: none; }

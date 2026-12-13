@@ -91,14 +91,94 @@ const FLOORS = [
 const SWATCH_COLORS = ['#4f8cf0', '#2b3a55', '#e9edf3', '#d9534f', '#e36f9a', '#f2b544', '#4aa56a', '#2f9d8f', '#9b6be0', '#c98b4a'];
 export { SWATCH_COLORS };
 
-function slider({ label, value, min, max, step, unit = '', fmt, on, title, disabled }) {
-  const show = v => (fmt ? fmt(v) : `${+(+v).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}${unit ? ' ' + unit : ''}`);
-  const out = el('output', { class: 'sv', text: show(value) });
-  const inp = el('input', { type: 'range', min, max, step, value, 'aria-label': label, disabled });
-  inp.addEventListener('input', () => { out.textContent = show(+inp.value); on(+inp.value, false); });
-  inp.addEventListener('change', () => on(+inp.value, true));
-  const row = el('label', { class: 'fs', title }, [el('span', { text: label }), inp, out]);
-  row.set = v => { inp.value = v; out.textContent = show(v); };
+function slider({ label, value, min, max, step, unit = '', fmt, on, title, disabled, scale = 1 }) {
+  const num = v => +(v * scale).toFixed(step * scale < 1 ? 2 : 0);
+  const show = v => (fmt ? fmt(v) : `${num(v)}${unit ? ' ' + unit : ''}`);
+  const clamp = v => Math.min(max, Math.max(min, v));
+  const snap = v => clamp(+(min + Math.round((v - min) / step) * step).toFixed(6));
+  let val = clamp(+value), input = null, grab = null, keyed = false;
+  const pill = el('span', { class: 'sv', role: 'slider', tabindex: disabled ? null : '0', 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max });
+  const track = el('span', { class: 'st' }, [pill]);
+  const row = el('div', { class: 'fs', title, 'aria-disabled': disabled ? 'true' : null }, [el('span', { text: label }), track]);
+  const paint = () => {
+    track.style.setProperty('--f', max > min ? (val - min) / (max - min) : 0);
+    pill.setAttribute('aria-valuenow', val);
+    pill.setAttribute('aria-valuetext', show(val));
+    if (!input) pill.textContent = show(val);
+  };
+  const move = v => { if (v === val) return false; val = v; paint(); on(val, false); return true; };
+  const edit = first => {
+    if (input || disabled) return;
+    const box = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': label });
+    box.value = first ?? String(num(val));
+    box.style.width = `${Math.max(34, pill.offsetWidth - 18)}px`;
+    input = box;
+    pill.textContent = '';
+    pill.append(box);
+    pill.classList.add('ed');
+    box.focus();
+    if (first == null) box.select();
+    let done = false;
+    const close = ok => {
+      if (done) return;
+      done = true;
+      const typed = parseFloat(box.value.replace(',', '.')) / scale;
+      input = null;
+      pill.classList.remove('ed');
+      const next = ok && Number.isFinite(typed) ? clamp(step >= 1 ? Math.round(typed) : +typed.toFixed(4)) : val;
+      paint();
+      if (move(next)) on(val, true);
+    };
+    box.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { close(true); pill.focus({ preventScroll: true }); }
+      else if (e.key === 'Escape') { close(false); pill.focus({ preventScroll: true }); }
+    });
+    box.addEventListener('blur', () => close(true));
+  };
+  const at = (x, off) => {
+    const r = track.getBoundingClientRect(), w = pill.offsetWidth;
+    return snap(min + Math.min(1, Math.max(0, (x - off - r.left - w / 2) / Math.max(1, r.width - w))) * (max - min));
+  };
+  track.addEventListener('pointerdown', e => {
+    if (disabled || input || e.button) return;
+    const r = pill.getBoundingClientRect(), onPill = e.clientX >= r.left && e.clientX <= r.right;
+    grab = { x: e.clientX, off: onPill ? e.clientX - (r.left + r.width / 2) : 0, onPill, moved: false, start: val };
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointermove', e => {
+    if (!grab) return;
+    if (!grab.moved && Math.abs(e.clientX - grab.x) < 4) return;
+    grab.moved = true;
+    row.classList.add('drag');
+    move(at(e.clientX, grab.off));
+  });
+  const release = (e, tap) => {
+    if (!grab) return;
+    const g = grab;
+    grab = null;
+    row.classList.remove('drag');
+    if (tap && !g.moved) {
+      if (g.onPill) { edit(); return; }
+      move(at(e.clientX, 0));
+    }
+    if (val !== g.start) on(val, true);
+  };
+  track.addEventListener('pointerup', e => release(e, true));
+  track.addEventListener('pointercancel', e => release(e, false));
+  pill.addEventListener('keydown', e => {
+    if (input || disabled) return;
+    const big = Math.max(step, (max - min) / 10);
+    const to = { ArrowRight: val + step, ArrowUp: val + step, ArrowLeft: val - step, ArrowDown: val - step, PageUp: val + big, PageDown: val - big, Home: min, End: max }[e.key];
+    if (to != null) { e.preventDefault(); e.stopPropagation(); if (move(snap(to))) keyed = true; }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); edit(); }
+    else if (/^[0-9.,-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); edit(e.key); }
+  });
+  const settle = () => { if (keyed) { keyed = false; on(val, true); } };
+  pill.addEventListener('keyup', settle);
+  pill.addEventListener('blur', settle);
+  row.set = v => { val = clamp(+v); paint(); };
+  paint();
   return row;
 }
 function chips(items, value, on, cls = 'chips') {
@@ -918,7 +998,7 @@ export function createCreator({ panel, viewer, hintEl, onJob, getCtx, getBed, sa
     }, 'cards five'));
     box.append(outlineCanvas());
     box.append(opts);
-    const s = (label, key, min, max, step, unit, fmt) => slider({ label, value: D[key], min, max, step, unit, fmt, on: (v, fin) => { D[key] = v; changed(fin); } });
+    const s = (label, key, min, max, step, unit, fmt) => slider({ label, value: D[key], min, max, step, unit, fmt, scale: max <= 1 ? 100 : 1, on: (v, fin) => { D[key] = v; changed(fin); } });
     function drawOpts() {
       opts.innerHTML = '';
       if (D.outline === 'polygon') opts.append(s(tr('Ecken'), 'sides', 3, 12, 1), s(tr('Runden'), 'rounding', 0, 1, 0.05, '', v => `${Math.round(v * 100)} %`));
